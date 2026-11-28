@@ -3,3 +3,24 @@
 /docs
 /SECURITY.md
 /SUPPORT.md
+
+# --- Dependencies and build output ---
+node_modules/
+out/
+dist/
+coverage/
+.vscode-test/
+*.tsbuildinfo
+*.vsix
+
+# --- Local tooling and OS noise ---
+.vscode/*.log
+npm-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db
+
+# --- Secrets ---
+.env
+.env.*
+*.pem
