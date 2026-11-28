@@ -1,0 +1,55 @@
+name: Feature request
+description: Suggest a capability PinPoint does not have.
+title: "[Feature]: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        PinPoint's scope is deliberately narrow: zero runtime dependencies, local-only, no network.
+        Requests that require a runtime dependency or a network service will generally be declined.
+        See [ADR-0001](https://github.com/OWNER/PinPoint/blob/main/docs/decisions/0001-zero-external-dependencies.md).
+
+  - type: checkboxes
+    id: prerequisites
+    attributes:
+      label: Prerequisites
+      options:
+        - label: I checked the README feature list and the roadmap; this is not already planned.
+          required: true
+        - label: I searched existing issues for a duplicate.
+          required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the workflow, not the implementation.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: What should PinPoint do? Include the commands, settings, or UI it would need.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Existing extensions, workarounds, or a smaller version of the request.
+
+  - type: dropdown
+    id: dependencies
+    attributes:
+      label: Does this require a runtime dependency or network access?
+      options:
+        - "No — implementable with the VS Code API only"
+        - "Yes — needs a runtime npm dependency"
+        - "Yes — needs network access or an external service"
+        - Not sure
+    validations:
+      required: true

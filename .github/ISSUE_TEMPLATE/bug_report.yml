@@ -1,0 +1,118 @@
+name: Bug report
+description: Something in PinPoint behaves incorrectly.
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem.
+
+        Before submitting, please check [Troubleshooting](https://github.com/OWNER/PinPoint/blob/main/docs/guides/troubleshooting.md)
+        and [Known limitations](https://github.com/OWNER/PinPoint/blob/main/docs/guides/known-limitations.md) —
+        several surprising pin behaviors are documented there.
+
+        Security issues must be reported privately per SECURITY.md, not here.
+
+  - type: checkboxes
+    id: prerequisites
+    attributes:
+      label: Prerequisites
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: I read the troubleshooting and known-limitations pages.
+          required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior, including what the pin looked like in the gutter and in the sidebar.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start from a new window if possible.
+      placeholder: |
+        1. Open a file with a Git repository.
+        2. Pin line 42 with the CodeLens.
+        3. Paste 10 lines above line 10.
+        4.
+    validations:
+      required: true
+
+  - type: input
+    id: vscode-version
+    attributes:
+      label: VS Code version
+      description: Help → About.
+    validations:
+      required: true
+
+  - type: input
+    id: extension-version
+    attributes:
+      label: PinPoint version
+      description: Extensions view → PinPoint.
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Windows 11, macOS 15.1, Ubuntu 24.04…
+    validations:
+      required: true
+
+  - type: dropdown
+    id: workspace-type
+    attributes:
+      label: Workspace type
+      options:
+        - Local single folder
+        - Local multi-root workspace
+        - Remote-SSH
+        - Dev Container
+        - WSL
+        - VS Code for the Web (vscode.dev)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: git-state
+    attributes:
+      label: Git state
+      options:
+        - On a branch
+        - Detached HEAD
+        - Not a Git repository
+        - Worktree or submodule (.git is a file)
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: pin-export
+    attributes:
+      label: Pin state (optional)
+      description: The JSON stored under `pinpoint.pins`. Redact private paths or notes.
+      render: json
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Extension host logs
+      description: Command Palette → Developer: Show Logs → Extension Host. Paste relevant lines.
+      render: shell

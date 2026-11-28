@@ -1,0 +1,135 @@
+# PinPoint
+
+**Pin lines that stay put.**
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+> **Status: pre-release.** PinPoint is not published to the Marketplace yet and the extension source
+> does not exist. This README describes the intended behavior; anything not yet built is marked
+> *planned*. See the [implementation roadmap](docs/roadmap/implementation-plan.md).
+
+PinPoint is a zero-dependency VS Code extension for marking lines you need to come back to —
+a TODO you are not done with, a function you are reviewing, a config value you keep re-finding.
+Unlike a plain bookmark, a PinPoint pin **follows its line** as code moves, and pins are kept in
+**separate profiles per Git branch** so a feature branch never inherits another branch's notes.
+
+## Why PinPoint
+
+- **Pins survive editing.** Insert a hundred lines above a pin, run a formatter, cut and paste a
+  block — the pin lands back on the right code.
+- **Branch-aware by default.** Switching branches switches pin profiles automatically, with no Git
+  extension installed.
+- **No dependencies.** The extension ships with an empty runtime `dependencies` block; branch
+  detection reads `.git/HEAD` directly.
+- **Everything stays local.** Pins are stored in the workspace's own state. No account, no network,
+  no telemetry.
+
+## Features
+
+| Feature | Status |
+| :--- | :--- |
+| Pin / unpin any line, with keyboard, command palette, CodeLens, or sidebar | planned |
+| Pins follow insertions, deletions, formatting, and cut/paste | planned |
+| Per-Git-branch pin profiles, with a `default` profile for non-Git folders | planned |
+| Gutter pin icons, subtle line highlight, end-of-line note decoration | planned |
+| Clickable “Pin line” CodeLens on the active line | planned |
+| Sidebar explorer grouped by file, with `active` / `orphaned` / `missing-file` status | planned |
+| Jump to a pin, revealing it centered in the editor | planned |
+| Notes and tags on pins | planned (tags currently reserved) |
+
+## Install
+
+PinPoint is not on the Marketplace yet.
+
+From source, once the extension project exists:
+
+```bash
+npm install
+npm run package                       # produces pinpoint-<version>.vsix
+code --install-extension pinpoint-<version>.vsix
+```
+
+## Quick start
+
+1. Put the cursor on a line and either click **Pin line** above it or run
+   **PinPoint: Toggle Pin** from the command palette (`Ctrl+Alt+P` / `Cmd+Alt+P`).
+2. Open the **PinPoint** view in the activity bar — pins are grouped by file.
+3. Click a pin to jump back to it. Click the pin icon in the gutter to remove it.
+
+## Commands
+
+| Command | ID | Default keybinding | Description |
+| :--- | :--- | :--- | :--- |
+| PinPoint: Toggle Pin | `pinpoint.togglePin` | `Ctrl+Alt+P` / `Cmd+Alt+P` | Pins the line under the cursor, or removes the pin already on it |
+| PinPoint: Jump to Pin | `pinpoint.jumpTo` | — | Opens the file and scrolls the selected pin to the center of the editor |
+
+Full reference: [`docs/reference/commands.md`](docs/reference/commands.md).
+
+## Settings
+
+| Setting | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `pinpoint.showCodeLens` | `boolean` | `true` | Show the “Pin line” CodeLens above the active line |
+| `pinpoint.decorationStyle` | `"full"` \| `"gutter"` \| `"none"` | `"full"` | How much visual decoration to draw for pins |
+| `pinpoint.debounceMs` | `number` | `75` | Delay before redrawing decorations after edits |
+| `pinpoint.searchRadiusLines` | `number` | `25` | Lines above and below a pin searched when re-anchoring its text |
+
+Full reference: [`docs/reference/settings.md`](docs/reference/settings.md).
+
+## How it works
+
+- **`PinManager`** owns the pin registry and persists it to `workspaceState`, bucketed by branch.
+- **`LineTracker`** listens for document changes and shifts pin lines by the edit's line delta,
+  marking pins `orphaned` when their line is removed rather than guessing a new position.
+- **`DecorationController`** draws gutter icons and highlights, batched behind a short debounce.
+- **`PinTreeDataProvider`** feeds the sidebar; **`PinCodeLensProvider`** offers click-to-pin.
+- **Branch resolution** reads `.git/HEAD` directly via the workspace file system API, falling back
+  to a `default` profile for non-Git folders, worktrees, and unreadable repositories.
+
+Details: [`docs/architecture/overview.md`](docs/architecture/overview.md).
+
+## Compatibility
+
+| Environment | Support |
+| :--- | :--- |
+| VS Code Desktop, local folder | planned — primary target |
+| Remote-SSH / Dev Containers / WSL | planned — branch resolution must use the workspace FS API |
+| VS Code for the Web (`vscode.dev`) | planned — **not supported**; the extension needs filesystem access |
+| Non-Git folder | planned — pins stored under the `default` profile |
+| Multi-root workspace | planned — see [`docs/guides/known-limitations.md`](docs/guides/known-limitations.md) |
+
+Minimum VS Code version: **1.85** (planned; recorded in `package.json` as `engines.vscode`).
+
+## Documentation
+
+> Some linked documents are still being written; the [documentation index](docs/README.md) shows the
+> current state of every file.
+
+| Start with | For |
+| :--- | :--- |
+| [Documentation index](docs/README.md) | Every document, by audience |
+| [User guide](docs/guides/user-guide.md) | Day-to-day use |
+| [Troubleshooting](docs/guides/troubleshooting.md) | When a pin looks wrong |
+| [Glossary](docs/glossary.md) | Terminology, including `orphaned` vs `missing-file` |
+| [Architecture overview](docs/architecture/overview.md) | How the pieces fit |
+
+## Roadmap
+
+| Phase | Scope | Status |
+| :--- | :--- | :--- |
+| 1 | Core engine, line tracking, persistence | Not started |
+| 2 | Visual layer, gutter hints, CodeLens | Not started |
+| 3 | Sidebar tree view, hover previews | Not started |
+| 4 | Branch isolation and filesystem resilience | Not started |
+
+Full detail: [`docs/roadmap/implementation-plan.md`](docs/roadmap/implementation-plan.md).
+
+## Contributing
+
+See [`docs/development/contributing.md`](docs/development/contributing.md) and the
+[code of conduct](CODE_OF_CONDUCT.md). Security issues: [SECURITY.md](SECURITY.md). Support:
+[SUPPORT.md](SUPPORT.md).
+
+## License
+
+[MIT](LICENSE) © PinPoint contributors.
