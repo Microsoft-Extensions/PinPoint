@@ -117,7 +117,7 @@ Minimum VS Code version: **1.85** (planned; recorded in `package.json` as `engin
 
 | Phase | Scope | Status |
 | :--- | :--- | :--- |
-| 1 | Core engine, line tracking, persistence | Not started |
+| 1 | Core engine, line tracking, persistence | Done |
 | 2 | Visual layer, gutter hints, CodeLens | Not started |
 | 3 | Sidebar tree view, hover previews | Not started |
 | 4 | Branch isolation and filesystem resilience | Not started |

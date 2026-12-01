@@ -1,0 +1,111 @@
+{
+  "name": "pinpoint",
+  "displayName": "PinPoint",
+  "description": "Branch-aware line pins that follow your edits.",
+  "version": "0.0.0",
+  "publisher": "OWNER",
+  "license": "MIT",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Other"],
+  "keywords": ["pins", "bookmarks", "line", "todo", "git", "branch"],
+  "extensionKind": ["workspace"],
+  "main": "./out/extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true,
+      "description": "PinPoint reads .git/HEAD and workspace files to track pins. It never executes workspace code."
+    },
+    "virtualWorkspaces": {
+      "supported": true,
+      "description": "Works in virtual workspaces. Branch detection falls back to the default profile when .git is unavailable."
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "pinpoint.togglePin",
+        "title": "Toggle Pin",
+        "category": "PinPoint",
+        "icon": "$(pin)"
+      },
+      {
+        "command": "pinpoint.jumpTo",
+        "title": "Jump to Pin",
+        "category": "PinPoint"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "pinpoint.togglePin",
+        "key": "ctrl+alt+p",
+        "mac": "cmd+alt+p",
+        "when": "editorTextFocus"
+      }
+    ],
+    "configuration": {
+      "title": "PinPoint",
+      "properties": {
+        "pinpoint.showCodeLens": {
+          "type": "boolean",
+          "default": true,
+          "scope": "window",
+          "order": 1,
+          "markdownDescription": "Show the **Pin line** CodeLens above the cursor line. Pinning stays available from the keybinding, the gutter, and the PinPoint view."
+        },
+        "pinpoint.decorationStyle": {
+          "type": "string",
+          "enum": ["full", "gutter", "none"],
+          "enumDescriptions": [
+            "Gutter icons, line highlight, notes, and the active-line hint.",
+            "Gutter icons and the active-line hint only.",
+            "No editor decorations. Pins are still tracked and listed in the PinPoint view."
+          ],
+          "default": "full",
+          "scope": "window",
+          "order": 2,
+          "markdownDescription": "How much PinPoint draws in the editor."
+        },
+        "pinpoint.debounceMs": {
+          "type": "number",
+          "default": 75,
+          "minimum": 0,
+          "maximum": 2000,
+          "scope": "window",
+          "order": 3,
+          "markdownDescription": "Delay in milliseconds before redrawing pin decorations after an edit. `0` redraws immediately and can feel heavy on large files."
+        },
+        "pinpoint.searchRadiusLines": {
+          "type": "integer",
+          "default": 25,
+          "minimum": 0,
+          "maximum": 500,
+          "scope": "resource",
+          "order": 4,
+          "markdownDescription": "How many lines above and below a pin to search when its text has moved. Higher values recover more pins after large reformats, at a small cost per edit."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "eslint src",
+    "test": "node ./out/test/runTest.js",
+    "package": "vsce package"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@types/mocha": "^10.0.0",
+    "@types/node": "^20.0.0",
+    "@types/vscode": "~1.85.0",
+    "@vscode/test-electron": "^2.4.0",
+    "@vscode/vsce": "^3.0.0",
+    "eslint": "^9.0.0",
+    "mocha": "^10.0.0",
+    "typescript": "^5.4.0",
+    "typescript-eslint": "^8.0.0"
+  }
+}
