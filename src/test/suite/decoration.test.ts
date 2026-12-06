@@ -118,6 +118,66 @@ suite('decoration controller (UI-03, UI-04)', () => {
     }
   });
 
+  test('renders 200 pins in one editor within a generous CI ceiling', async () => {
+    const lines = Array.from({ length: 250 }, (_, index) => `line ${index}`);
+    const document = await vscode.workspace.openTextDocument({
+      content: lines.join('\n'),
+      language: 'plaintext',
+    });
+    await vscode.window.showTextDocument(document, { preview: false });
+    const uri = document.uri.toString();
+    const pins: Pin[] = Array.from({ length: 200 }, (_, index) => ({
+      ...makePin(uri),
+      id: `p${index}`,
+      line: index,
+      textPreview: lines[index],
+    }));
+    const storage = new MemoryMemento({
+      'pinpoint.state': {
+        version: '1.0.0',
+        folders: {
+          [uri]: { activeBranch: 'default', pins: { default: pins } },
+        },
+      },
+    });
+    const folder = { uri: document.uri, name: 'fixture', index: 0 } as vscode.WorkspaceFolder;
+    const errors: unknown[] = [];
+    const logger: Logger = {
+      info() {},
+      warn() {},
+      error: (_message, error) => errors.push(error),
+    };
+    const pinManager = new PinManager({ storage, folders: [folder], logger, clock: () => 0 });
+    const scheduler = new FakeScheduler();
+    const controller = new DecorationController({
+      context: { extensionUri: extensionUri() } as vscode.ExtensionContext,
+      pinManager,
+      config: {
+        showCodeLens: true,
+        decorationStyle: 'full',
+        debounceMs: 0,
+        searchRadiusLines: 25,
+      },
+      scheduler: scheduler as unknown as RenderScheduler,
+      logger,
+    });
+
+    try {
+      assert.ok(scheduler.pending.has(uri), 'constructor schedules the visible document');
+      const started = performance.now();
+      scheduler.run(uri);
+      const elapsed = performance.now() - started;
+      assert.deepStrictEqual(errors, []);
+      assert.ok(
+        elapsed < 500,
+        `200 pins rendered in ${elapsed.toFixed(1)} ms; the generous CI ceiling is 500 ms`,
+      );
+    } finally {
+      controller.dispose();
+      pinManager.dispose();
+    }
+  });
+
   test('refresh is a no-op for a document no editor shows', () => {
     const errors: unknown[] = [];
     const logger: Logger = {

@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import type { Config } from './config';
 import { guard, type Logger } from './log';
 import type { Pin, PinChangeEvent, PinManager, PinStatus } from './pinManager';
+import { RenderMetrics } from './renderMetrics';
 import type { RenderScheduler } from './renderScheduler';
 
 const STATUS_TEXT: Record<PinStatus, string> = {
@@ -27,7 +28,15 @@ export interface DecorationPlan {
 }
 
 /**
- * Resolves pins into the ranges each decoration type should receive
+ * Resolves a bundled asset through `extensionUri` so the URI keeps the host's scheme
+ * on remote and virtual workspaces (visual layer §2, UI-09).
+ */
+export function mediaUri(extensionUri: vscode.Uri, file: string): vscode.Uri {
+  return vscode.Uri.joinPath(extensionUri, 'media', file);
+}
+
+/**
+ * Renders pins into the ranges each decoration type should receive
  * (visual layer §2.1). Pure: callers pass the pin snapshot and document line count.
  * Lines are clamped because an orphaned pin may sit beyond the current document.
  */
@@ -136,6 +145,7 @@ interface DecorationTypes {
  */
 export class DecorationController implements vscode.Disposable {
   private readonly subscriptions: vscode.Disposable[];
+  private readonly metrics: RenderMetrics;
   private types: DecorationTypes;
   private lastActiveUri: string | undefined;
   private disposed = false;
@@ -149,6 +159,7 @@ export class DecorationController implements vscode.Disposable {
       logger: Logger;
     },
   ) {
+    this.metrics = new RenderMetrics({ logger: deps.logger });
     this.types = this.createTypes();
     this.subscriptions = [
       deps.pinManager.onDidChangePins(
@@ -270,6 +281,7 @@ export class DecorationController implements vscode.Disposable {
   }
 
   private render(editor: vscode.TextEditor): void {
+    const started = performance.now();
     try {
       const uri = editor.document.uri.toString();
       const pins = this.deps.pinManager.pinsForDocument(uri);
@@ -312,6 +324,8 @@ export class DecorationController implements vscode.Disposable {
         `decoration render failed for ${editor.document.uri.toString()}`,
         err,
       );
+    } finally {
+      this.metrics.record(performance.now() - started);
     }
   }
 
@@ -363,7 +377,7 @@ export class DecorationController implements vscode.Disposable {
 
   private createTypes(): DecorationTypes {
     const media = (file: string): vscode.Uri =>
-      vscode.Uri.joinPath(this.deps.context.extensionUri, 'media', file);
+      mediaUri(this.deps.context.extensionUri, file);
     return {
       gutterActive: vscode.window.createTextEditorDecorationType({
         gutterIconPath: media('pin-solid.svg'),

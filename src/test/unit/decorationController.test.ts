@@ -1,5 +1,12 @@
 import * as assert from 'assert';
-import { activeHintLine, buildDecorationPlan, pinCommandLink, pinHover } from '../../decorationController';
+import * as vscode from 'vscode';
+import {
+  activeHintLine,
+  buildDecorationPlan,
+  mediaUri,
+  pinCommandLink,
+  pinHover,
+} from '../../decorationController';
 import type { Pin } from '../../pinManager';
 
 function pin(overrides: Partial<Pin> = {}): Pin {
@@ -117,7 +124,7 @@ suite('decoration plan', () => {
     assert.strictEqual(plan.notes.length, 0);
   });
 
-  test('none style clears every decoration channel', () => {
+  test('UI-05: none style clears every decoration channel', () => {
     const plan = buildDecorationPlan(
       [
         pin({ id: 'a', line: 1, note: 'active note' }),
@@ -173,5 +180,15 @@ suite('active-line hint', () => {
     assert.strictEqual(md.isTrusted, true);
     assert.strictEqual(md.supportThemeIcons, true);
     assert.strictEqual(md.supportHtml, false);
+  });
+});
+
+suite('media assets', () => {
+  test('UI-09: asset URIs keep the extension host scheme, not a local file path', () => {
+    const remoteExtension = vscode.Uri.parse('vscode-remote://ssh-remote+host/home/user/pinpoint');
+    const uri = mediaUri(remoteExtension, 'pin-solid.svg');
+    assert.strictEqual(uri.scheme, 'vscode-remote');
+    assert.strictEqual(uri.authority, 'ssh-remote+host');
+    assert.strictEqual(uri.path, '/home/user/pinpoint/media/pin-solid.svg');
   });
 });

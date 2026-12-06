@@ -82,8 +82,6 @@ export function activate(context: vscode.ExtensionContext): PinPointApi {
         const changed = keys as readonly (keyof Config)[];
         if (changed.includes('decorationStyle')) {
           decorations.recreateTypes();
-        } else {
-          decorations.refreshAll();
         }
         if (changed.includes('showCodeLens')) {
           scheduler.scheduleCodeLens(() => codeLens.refresh(true));
