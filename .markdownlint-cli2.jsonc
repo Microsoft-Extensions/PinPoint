@@ -1,5 +1,5 @@
 {
-  "globs": ["**/*.md", "!node_modules/**", "!docs/archive/**", "!out/**"],
+  "globs": ["**/*.md", "!node_modules/**", "!docs/archive/**", "!out/**", "!.vscode-test/**"],
   "config": {
     "MD013": false,
     "MD024": { "siblings_only": true },

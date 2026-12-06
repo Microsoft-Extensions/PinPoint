@@ -3,7 +3,8 @@
 **Purpose:** Symptom-first answers for the failures users actually hit, with the cause and the fix.
 **Audience:** User.
 **Source of truth:** this document for resolution steps; the linked document for the rule behind each.
-**Status:** planned — written against the specified behavior.
+**Status:** implemented — the steps below match the shipped behavior. PinPoint is not published to the
+Marketplace yet.
 
 **Before anything else:** open **View → Output** and select **PinPoint**. Every refused mutation,
 storage repair, and branch fallback is logged there with the affected file. A report that includes
@@ -132,12 +133,17 @@ line.
 
 ### A file shows `missing` but I can see it
 
-**Cause:** the file was deleted or moved while the folder was closed, and the pin still points at the
-old URI.
+**Cause:** the file was deleted while the folder was closed, or moved outside VS Code (for example a
+terminal `git mv`) so no rename event reached PinPoint and the pin still points at the old URI.
 
-**Fix:** run **PinPoint: Refresh Pins** from the view title. If the file was renamed on disk, the pin
-cannot be matched to the new path automatically — re-pin it. If it was restored at the same path, the
-pin re-activates on the next change.
+**Fix:** if it was deleted and then restored at the same path, the pin clears back to `orphaned` and
+reconciles to `active` when the file is created again. If it was moved outside VS Code, run
+**PinPoint: Refresh Pins** to reconcile, then remove and re-pin if the text no longer matches —
+PinPoint cannot infer the new path from a move it never saw. In-editor renames (Explorer, refactor,
+drag-and-drop) are rewritten automatically.
+
+**Why it happens:** [branch isolation §6](../architecture/branch-isolation.md#6-interaction-with-pinmanager)
+and [data model §6](../architecture/data-model.md#6-folder-lifecycle).
 
 ---
 

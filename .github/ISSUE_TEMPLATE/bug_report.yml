@@ -107,7 +107,7 @@ body:
     id: pin-export
     attributes:
       label: Pin state (optional)
-      description: The JSON stored under `pinpoint.pins`. Redact private paths or notes.
+      description: The JSON stored under `pinpoint.state`. Redact private paths or notes.
       render: json
 
   - type: textarea

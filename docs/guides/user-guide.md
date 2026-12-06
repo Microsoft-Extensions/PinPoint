@@ -5,7 +5,8 @@ what happens when the code around a pin changes.
 **Audience:** User.
 **Source of truth:** this document for workflow; [commands](../reference/commands.md) for exact
 behavior.
-**Status:** planned — written against the specified behavior; PinPoint is not released yet.
+**Status:** implemented — this guide describes the shipped behavior. PinPoint is not published to the
+Marketplace yet, so install it from source for now.
 
 ---
 
@@ -30,7 +31,7 @@ Four ways, all equivalent:
 | :--- | :--- |
 | Keybinding | Put the cursor on the line, press `Ctrl+Alt+P` (`Cmd+Alt+P` on macOS) |
 | CodeLens | Click **Pin line** above the cursor line |
-| Gutter hover | Hover the line number area and click **Pin this line** in the tooltip |
+| Gutter hover | Hover the cursor line's gutter icon and click **Pin this line** in the tooltip |
 | Command palette | **PinPoint: Toggle Pin** |
 
 The line gets a filled pin in the gutter and a subtle background highlight. If the file is open, that
@@ -60,9 +61,12 @@ way to answer "what did I leave here?"
 
 | Where | How |
 | :--- | :--- |
-| In the editor | Run **Toggle Pin** on the line, or click the pin in the gutter |
+| In the editor | Run **Toggle Pin** on the line, or click **Unpin line** in the CodeLens |
 | In the view | Hover a pin and click the trash action, or use its context menu |
 | Closed file | Use the view — removing a pin never requires opening the file |
+
+Gutter icons are decorations, so they cannot be clicked. The hover tooltip on the cursor line offers
+**Pin this line**; removing a pin is the toggle or the view's trash action.
 
 ---
 
@@ -90,8 +94,8 @@ not a document.
 | Undo the deletion | Returns to **active** at its original line |
 | Cut a block and paste it nearby | Follows the text if it is within the search radius (25 lines by default) |
 | Let a formatter rewrap code | Follows its text within the search radius |
-| Rename or move the file | Pins move with the file |
-| Delete the file | The pins become **missing-file** and remain in the view |
+| Rename or move the file inside VS Code | Pins move with the file |
+| Delete the file | The pins become **missing-file** and remain in the view; a restored file brings them back |
 
 Two things to internalize:
 
@@ -156,7 +160,7 @@ The folder level disappears entirely when the workspace has a single folder.
 | :--- | :--- | :--- |
 | `active` | Solid pin, highlighted line | Nothing |
 | `orphaned` | Cut pin, dimmed, no highlight, "orphaned" in the tooltip | Open it, then pin the line you actually meant, and remove the orphan. Or undo the change that removed the line and it recovers itself |
-| `missing-file` | Warning icon, `missing` description | Restore or rename the file back, or remove the pin from the view |
+| `missing-file` | Warning icon, `missing` description | Restore or rename the file back, or remove the pin from the view. A file restored at the same path returns to `orphaned` and reconciles to `active` on its own |
 
 Orphaned pins keep their **last known line number**. That number may be past the end of a shortened
 file; clicking still opens the file, clamped to the last line.

@@ -6,7 +6,8 @@ scope, effect, and when a change takes effect.
 **Source of truth:** this document, including the manifest block in §6. `package.json` must match it.
 **Status:** all four keys are contributed, read through `src/config.ts`, and react live: changes to
 `decorationStyle` recreate decoration types, changes to `showCodeLens` refresh the lens, and
-`debounceMs` applies to the next scheduled redraw.
+`debounceMs` applies to the next scheduled redraw. `searchRadiusLines` is re-read per document through
+`ConfigStore.searchRadiusFor`, so a multi-root workspace resolves it per folder.
 
 There are four keys. Each exists because a real preference cannot be inferred:
 
@@ -67,7 +68,7 @@ extra visual row; users who dislike it often still want the gutter icons.
 | Values | `full`, `gutter`, `none` |
 | Default | `full` |
 | Scope | `window` |
-| Change handling | Old decoration types are disposed and new ones created; all visible editors are re-rendered synchronously |
+| Change handling | Disposing the old types and creating the new ones removes the old decorations in the same turn, and every visible editor is re-rendered immediately rather than waiting for the debounce |
 
 | Value | Gutter icons | Line highlight | Note suffix | Active-line hint |
 | :--- | :--- | :--- | :--- | :--- |
@@ -97,7 +98,7 @@ The full matrix is in [visual layer §7](../architecture/visual-layer.md#7-decor
 
 | Value | Behaviour | Use when |
 | :--- | :--- | :--- |
-| `0` | Render synchronously on every batch | Debugging redraw logic; expect visible cost on large files |
+| `0` | One render on the next timer tick, so effectively every batch | Debugging redraw logic; expect visible cost on large files |
 | `75` (default) | One render 75 ms after typing pauses | Normal use |
 | `500` | Very relaxed redraw | Very large files, or a slow machine |
 
@@ -191,8 +192,9 @@ does not, the manifest is wrong.
 
 | Rule | Detail |
 | :--- | :--- |
-| Read once | Values are read at activation into a typed `Config` object; handlers do not call `getConfiguration()` per keystroke |
-| Refresh | `onDidChangeConfiguration` re-reads when `affectsConfiguration('pinpoint')` is true |
+| Read once | Values are read at activation into a typed `Config` object; handlers read that object rather than calling `getConfiguration()` per keystroke |
+| Refresh | `onDidChangeConfiguration` re-reads when `affectsConfiguration('pinpoint')` is true, mutates the same `Config` object in place and emits the changed keys |
+| Resource radius | `ConfigStore.searchRadiusFor(uri)` re-reads only `searchRadiusLines` for that document, at the start of an edit batch, so multi-root folders can differ |
 | Precedence | VS Code's own resolution applies: folder > workspace > user for `resource` scope; workspace > user for `window` scope |
 | Multi-root | `searchRadiusLines` may differ per folder. The other three are window-wide by definition |
 | Unknown keys | Ignored. A future key must not break an older build |
@@ -202,11 +204,11 @@ Runtime validation, applied after reading:
 
 | Setting | Invalid value | Handling |
 | :--- | :--- | :--- |
-| `debounceMs` | Non-finite, negative, or > 2000 | Clamp to 0–2000; log once per session |
+| `debounceMs` | Non-finite, negative, or > 2000 | Clamp to 0–2000; log once per distinct message |
 | `debounceMs` | `NaN` or a string | Use the default `75`; log |
-| `searchRadiusLines` | Non-integer, negative, or > 500 | Clamp and round; log once per session |
-| `decorationStyle` | Not one of the three values | Use `full`; log once per session |
-| `showCodeLens` | Not a boolean | Use `true`; log once per session |
+| `searchRadiusLines` | Non-integer, negative, or > 500 | Clamp and round; log once per distinct message |
+| `decorationStyle` | Not one of the three values | Use `full`; log once per distinct message |
+| `showCodeLens` | Not a boolean | Use `true`; log once per distinct message |
 
 Clamping is deliberately silent to the user beyond the log: a settings modal warning for a value the
 user typed once into `settings.json` would nag on every window.

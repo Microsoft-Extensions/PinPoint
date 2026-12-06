@@ -32,7 +32,7 @@ Unlike a plain bookmark, a PinPoint pin **follows its line** as code moves, and 
 
 | Feature | Status |
 | :--- | :--- |
-| Pin / unpin any line, with keyboard, command palette, CodeLens, or gutter hover | implemented |
+| Pin / unpin any line, from the keyboard, command palette, CodeLens, or the gutter hover hint | implemented |
 | Pins follow insertions, deletions, formatting, and cut/paste | implemented |
 | Per-Git-branch pin profiles, with a `default` profile for non-Git folders | implemented |
 | Rename/delete resilience: pins follow moved files and mark missing ones | implemented |
@@ -46,10 +46,11 @@ Unlike a plain bookmark, a PinPoint pin **follows its line** as code moves, and 
 
 PinPoint is not on the Marketplace yet.
 
-From source, once the extension project exists:
+From source:
 
 ```bash
 npm install
+npm run compile
 npm run package                       # produces pinpoint-<version>.vsix
 code --install-extension pinpoint-<version>.vsix
 ```
@@ -59,7 +60,9 @@ code --install-extension pinpoint-<version>.vsix
 1. Put the cursor on a line and either click **Pin line** above it or run
    **PinPoint: Toggle Pin** from the command palette (`Ctrl+Alt+P` / `Cmd+Alt+P`).
 2. Open the **PinPoint** view in the activity bar — pins are grouped by file.
-3. Click a pin to jump back to it. Click the pin icon in the gutter to remove it.
+3. Click a pin to jump back to it, or toggle the line again to unpin it. Gutter icons are
+   decorations and cannot be clicked; the hover hint on an unpinned cursor line offers **Pin this
+   line**.
 
 ## Commands
 
@@ -81,15 +84,16 @@ Full reference: [`docs/reference/commands.md`](docs/reference/commands.md).
 | `pinpoint.showCodeLens` | `boolean` | `true` | Show the “Pin line” CodeLens above the active line |
 | `pinpoint.decorationStyle` | `"full"` \| `"gutter"` \| `"none"` | `"full"` | How much visual decoration to draw for pins |
 | `pinpoint.debounceMs` | `number` | `75` | Delay before redrawing decorations after edits |
-| `pinpoint.searchRadiusLines` | `number` | `25` | Lines above and below a pin searched when re-anchoring its text |
+| `pinpoint.searchRadiusLines` | `integer` | `25` | Lines above and below a pin searched when re-anchoring its text |
 
 Full reference: [`docs/reference/settings.md`](docs/reference/settings.md).
 
 ## How it works
 
 - **`PinManager`** owns the pin registry and persists it to `workspaceState`, bucketed by branch.
-- **`LineTracker`** listens for document changes and shifts pin lines by the edit's line delta,
-  marking pins `orphaned` when their line is removed rather than guessing a new position.
+- **`LineTracker`** listens for document changes, shifts pin lines by the edit's line delta, then
+  re-anchors a displaced pin by searching nearby lines for its stored text. A pin whose text cannot
+  be found becomes `orphaned` instead of silently landing on unrelated code.
 - **`DecorationController`** draws gutter icons and highlights, batched behind a short debounce.
 - **`PinTreeDataProvider`** feeds the sidebar; **`PinCodeLensProvider`** offers click-to-pin.
 - **Branch resolution** reads `.git/HEAD` directly via the workspace file system API, falling back

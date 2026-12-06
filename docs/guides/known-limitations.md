@@ -5,7 +5,7 @@ the workarounds are discoverable.
 **Audience:** User and contributor.
 **Source of truth:** this document for user-visible limits; the linked architecture document for the
 mechanism.
-**Status:** the limits below match the implemented behavior as of Phase 4; P4-08 still requires
+**Status:** the limits below match the implemented behavior as of Phase 4. P4-08 still requires
 reproducing each row against a packaged build before release
 ([roadmap P4-08](../roadmap/implementation-plan.md#5-phase-4-branch-isolation-and-file-system-resilience)).
 
@@ -58,7 +58,7 @@ without addressing the reasoning there.
 | Limitation | What you see | Why | Workaround |
 | :--- | :--- | :--- | :--- |
 | 512 KiB ceiling | New pins are refused with a size message | Workspace state is written whole and is not meant for bulk data ([data model §5](../architecture/data-model.md#5-storage-budget)) | Remove unused pins; avoid pinning generated files |
-| 128 KiB warning | A one-time warning per session | Same | Prune |
+| 128 KiB warning | A one-time warning per session, in the `PinPoint` output channel | Same | Prune |
 | No sync between machines | Pins do not follow you to another computer | `workspaceState` is local ([ADR-0002](../decisions/0002-workspacestate-over-globalstate.md)) | None |
 | No sync between windows | Two windows on one folder can overwrite each other | Last flush wins; there is no lock ([data model §5.2](../architecture/data-model.md#52-concurrent-windows)) | Use one window per workspace when pinning |
 | Pins are bound to the workspace path | Reopening the folder at a new path shows no pins | State is keyed by the workspace, not by repository identity ([data model §6](../architecture/data-model.md#6-folder-lifecycle)) | Open the original path |
@@ -73,9 +73,9 @@ without addressing the reasoning there.
 | Limitation | What you see | Why | Workaround |
 | :--- | :--- | :--- | :--- |
 | Gutter icons do not follow the theme | The pin is faint on some custom themes | Gutter icons are images, not themeable colours ([visual layer §3](../architecture/visual-layer.md#3-gutter-assets)) | Use `decorationStyle: "full"` for the line highlight |
-| Only the active line gets a CodeLens | No per-pin buttons in the editor | Lenses on every pin reflow code and duplicate the gutter ([DEC-018](../architecture/visual-layer.md#52-why-only-the-active-line)) | Use the view or the gutter hover |
+| Only the active line gets a CodeLens | No per-pin buttons in the editor | Lenses on every pin reflow code and duplicate the gutter ([DEC-018](../architecture/visual-layer.md#52-why-only-the-active-line)) | Use the view or the gutter hover hint |
 | Notes need `full` decorations | The italic note is missing with `gutter` or `none` | Note rendering is part of the full style ([settings §3](../reference/settings.md#3-pinpointdecorationstyle)) | Read it in the tooltip |
-| The view follows the tree, not the cursor | Selecting a pinned line does not select it in the view | Bidirectional selection fights the user's own navigation ([tree view §9](../architecture/treeview.md#9-navigation-and-reveal)) | Click the pin in the view |
+| The tree does not follow the cursor | Selecting a pinned line does not select it in the view | Bidirectional selection fights the user's own navigation ([tree view §9](../architecture/treeview.md#9-navigation-and-reveal)) | Click the pin in the view |
 | The view badge counts one profile | The number changes when you switch branches | The badge shows the active branch's pins ([tree view §7](../architecture/treeview.md#7-view-badge-and-title)) | None |
 
 ---

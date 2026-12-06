@@ -3,7 +3,7 @@
 **Purpose:** Define exactly how a pin's line number changes when a document is edited, when a pin
 becomes `orphaned`, and how it is recovered.
 **Audience:** Contributor.
-**Source of truth:** this document for behavior; `src/lineTracker.ts` once it exists.
+**Source of truth:** this document for behavior; `src/lineTracker.ts` for the implementation.
 **Status:** implemented - `src/lineTracker.ts` is the source of truth. The `LT-*` matrix runs in
 `src/test/unit/lineTracker.test.ts`, `src/test/suite/ltGuards.test.ts` and
 `src/test/suite/lt.integration.test.ts`.
@@ -318,6 +318,7 @@ in `PinManager`.
 onDidChangeTextDocument(event):
   doc = event.document
   if event.contentChanges is empty: return
+  if isBranchPending(doc.uri): record the version and return    # §6 switch window
   if (lastProcessedVersion[doc.uri] ?? -1) >= doc.version: return
   lastProcessedVersion[doc.uri] = doc.version
 
@@ -343,14 +344,22 @@ onDidChangeTextDocument(event):
       line = pin.line + aboveDelta(pin.line)
       covered = false
     updates.push({ pinId: pin.id, line: max(0, line), covered,
-                   contained: containing != null })
+                   contained: containing != null,
+                   merged: ... })        # the change ended on this pin's line
 
-  reconcile(doc, updates)          # §5.1–5.4, mutates updates
-  pinManager.applyUpdates(doc.uri, updates, event.reason)
+  updates = reconcile(pins, updates, source, {
+    radius: radiusFor(doc.uri),
+    disableDrift: lineCount > 50000 || pins.length > 5000,
+    driftLimit: 200,
+    changedLines: touchedLines(changes, lineCount),
+  })                                 # §5.1–5.4; pure over a TextSource
+  pinManager.applyUpdates(doc.uri, updates)
 ```
 
 `mapInside` is §3.2 transcribed directly; it is the only function with case analysis, and it is the
-only function that needs exhaustive tests.
+only function that needs exhaustive tests. `reconcile` reads the document through a `TextSource`
+(`lineCount` plus `lineText(line)`), so it never materialises the text and is unit-tested without an
+editor.
 
 ### 9.2 Slow path
 
@@ -360,16 +369,16 @@ Only entered if A1 is violated (overlapping ranges). It does not attempt arithme
 2. For every pin in the document, search the whole document for `textPreview`, using the same
    nearest-first rule.
 3. Pins whose text is found become active at the found line; the rest become `orphaned`.
-4. Log that the fallback was used. If it is entered more than once per session, that is a bug report,
-   not normal operation.
+4. Log that the fallback was used. If it is entered more than once per session the message says so,
+   because it is a bug report rather than normal operation.
 
 ### 9.3 Performance guard
 
 | Condition | Behavior |
 | :--- | :--- |
 | Document has more than 50,000 lines | Mapping runs; **drift correction is skipped** (candidates and orphan retries still run). |
-| More than 200 pins in one document | Drift correction is limited to pins whose mapped line text changed since the previous batch. |
-| More than 5,000 pins in one profile | Reconciliation is capped at candidates and existing orphans only; drift correction is disabled, and the situation is logged. |
+| More than 200 pins in one document | Drift correction is limited to pins on lines an edit could have touched. |
+| More than 5,000 pins in one profile | Drift correction is disabled; candidates and existing orphans are still reconciled, and the situation is logged once. |
 
 These caps trade a rare missed re-anchor for a bounded keystroke cost. They are initial values and
 must be re-measured against real documents.

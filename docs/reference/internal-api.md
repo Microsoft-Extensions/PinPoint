@@ -3,10 +3,10 @@
 **Purpose:** The contracts between PinPoint's own modules, so a change in one can be made without
 reading every call site.
 **Audience:** Contributor.
-**Source of truth:** this document for intent; the TypeScript source for exact syntax once it exists.
-**Status:** implemented for `PinManager`, `LineTracker`, `Config`, `RenderScheduler`,
-`DecorationController`, `PinCodeLensProvider`, `PinTreeDataProvider`, `GitBranchResolver`,
-`FileSystemWatch` and the commands module.
+**Source of truth:** this document for intent; the TypeScript source for exact syntax.
+**Status:** implemented for `PinManager`, `LineTracker`, `ConfigStore`, `RenderScheduler`,
+`RenderMetrics`, `DecorationController`, `PinCodeLensProvider`, `PinTreeDataProvider`,
+`GitBranchResolver`, `FileSystemWatch`, `uriUtils`, and the commands module.
 
 This is **not** a public API. Nothing here is exported from the extension's entry point, and no other
 extension should import it. Breaking changes are allowed; the rule is that a change here updates this
@@ -86,6 +86,35 @@ export interface PinChangeEvent {
 `Result` instead of exceptions is deliberate: the caller decides whether a refusal becomes a
 notification. `PinManager` never shows UI.
 
+### 2.1 `ConfigStore`
+
+```typescript
+export const DEFAULT_CONFIG: Readonly<Config>;
+export const DEBOUNCE_RANGE: { min: 0; max: 2000 };
+export const SEARCH_RADIUS_RANGE: { min: 0; max: 500 };
+
+export function normalizeConfig(
+  raw: Partial<Record<keyof Config, unknown>>,
+  warn?: (key: keyof Config, message: string) => void,
+): Config;
+
+export class ConfigStore implements vscode.Disposable {
+  readonly value: Config;                          // stable object, updated in place
+  readonly onDidChange: vscode.Event<readonly (keyof Config)[]>;
+  searchRadiusFor(resource: vscode.Uri | undefined): number;
+  reload(): (keyof Config)[];
+  dispose(): void;
+}
+```
+
+| Member | Contract |
+| :--- | :--- |
+| `normalizeConfig` | Applies defaults and clamping; invalid values fall back and call `warn` ([settings §7](settings.md#7-reading-and-precedence)) |
+| `value` | Mutated in place on reload so modules can hold a reference and always read current values |
+| `onDidChange` | Fires with the changed keys only, after `affectsConfiguration('pinpoint')` |
+| `searchRadiusFor` | Reads the `resource`-scoped value for one document, so multi-root folders can differ |
+| Warnings | Deduplicated per `key:message` for the lifetime of the store, so a bad value logs once |
+
 ---
 
 ## 3. `PinManager`
@@ -98,6 +127,7 @@ export class PinManager implements vscode.Disposable {
     logger: Logger;
     clock?: () => number;        // injectable for tests
     idFactory?: () => string;    // injectable for tests
+    flushDelayMs?: number;       // defaults to FLUSH_DELAY_MS (500)
   });
 
   readonly onDidChangePins: vscode.Event<PinChangeEvent>;
@@ -113,17 +143,23 @@ export class PinManager implements vscode.Disposable {
   removePin(pinId: string): Result<boolean>;
   setNote(pinId: string, note: string): Result<void>;
 
-  applyUpdates(uri: string, updates: readonly LineUpdate[], reason?: string): void;
+  applyUpdates(uri: string, updates: readonly LineUpdate[]): void;
   setActiveBranch(folderUri: string, branch: string): void;
   setFolders(folders: readonly vscode.WorkspaceFolder[]): void;
   applyRenames(renames: readonly UriRename[]): readonly string[];
   markMissing(paths: readonly string[]): readonly string[];
   clearMissing(uris: readonly string[], exists: (uri: string) => boolean): readonly string[];
 
+  stateSizeBytes(): number;
+  isOverBudget(): boolean;
   flush(): Promise<void>;
   dispose(): void;
 }
 ```
+
+`applyUpdates` takes no `reason` in the implementation: the event reason is derived from what changed
+(`moved` when a line or preview changed, otherwise `status`). A `missing-file` pin keeps that status
+whatever the tracker proposes.
 
 | Member | Contract |
 | :--- | :--- |
@@ -133,15 +169,17 @@ export class PinManager implements vscode.Disposable {
 | `pinsForFolder(folderUri)` | All pins in the folder's active branch, across documents |
 | `findPin(pinId)` | Scans the active buckets only. A pin in another branch is invisible by design |
 | `togglePin` | Removes any pin at `(uri, line)` regardless of status; otherwise creates. Applies the prerequisites in [commands §2.1](commands.md#21-preconditions-checked-before-any-mutation) |
-| `createPin` | Validates URI and line; captures `textPreview` normalization; assigns `id`, `createdAt`, `updatedAt` |
-| `removePin` | Works across all buckets of all folders, so a stale tree item can still delete |
-| `applyUpdates` | Synchronous. Applies one batch, sets `updatedAt` on changed pins, emits **one** event with reason `moved` (or `status` when only statuses changed), then schedules a flush |
+| `createPin` | Validates URI and line; captures `textPreview` normalization; assigns `id`, `createdAt`, `updatedAt`; refuses a second `active` pin on the same line (`invalid`) |
+| `removePin` | Works across all buckets of all folders, so a stale tree item can still delete; an unknown id returns `ok: true, value: false` |
+| `applyUpdates` | Synchronous. Applies one batch, sets `updatedAt` on changed pins, emits **one** event with reason `moved` (or `status` when only statuses changed), then schedules a flush. `missing-file` always wins over a proposed status |
+| `stateSizeBytes` | UTF-8 length of the serialized document; the input to the storage budget |
+| `isOverBudget` | `true` above 512 KiB, which blocks new pins and notes but not removal |
 | `setActiveBranch` | Updates the folder's active branch; emits `bulk` only when the value actually changes, and does not create an empty bucket |
 | `setFolders` | Replaces the live folder set after `onDidChangeWorkspaceFolders`; a removed folder's bucket moves to the retained set, an added folder starts empty under `default` |
 | `applyRenames` | Rewrites `uri`/`relativePath` for every pin at or beneath a renamed path, across all buckets; a colliding active pin is demoted to `orphaned`; emits `moved` per affected folder and returns the affected URIs |
 | `markMissing` | Sets `missing-file` on every pin beneath a deleted path, keeping line and record; emits `status` and returns the affected URIs |
 | `clearMissing` | Moves `missing-file` back to `orphaned` when `exists(uri)` is true, so a restore reconciles instead of staying stuck |
-| `flush` | Serialized: a second call while a write is in flight awaits the in-flight write and then returns. Never rejects; failures are logged and surfaced by the caller's command |
+| `flush` | Serialized: a second call while a write is in flight awaits the in-flight write and then returns. Never rejects; a failure is logged and leaves the document dirty so the next mutation retries |
 | `dispose` | Cancels the flush timer, performs a final synchronous write attempt, removes listeners |
 
 ### 3.1 Guarantees
@@ -161,12 +199,16 @@ export class PinManager implements vscode.Disposable {
 ```typescript
 export class LineTracker implements vscode.Disposable {
   constructor(deps: {
-    pinManager: PinManager;
+    pinManager: PinSource;               // pinsForDocument + applyUpdates
     config: Config;
     logger: Logger;
+    radiusFor?: (uri: string) => number; // resource-scoped searchRadiusLines
+    isBranchPending?: (uri: string) => boolean;
   });
 
   handle(event: vscode.TextDocumentChangeEvent): void;
+  applyBatch(input: BatchInput): boolean;             // returns true when applied
+  reconcileDocument(uri: string, source: TextSource): boolean;
   dispose(): void;
 }
 
@@ -181,11 +223,17 @@ export interface LineUpdate {
   line: number;
   covered: boolean;
   contained: boolean;
+  status?: PinStatus;      // set by reconciliation
+  textPreview?: string;    // set when the preview must be refreshed
+  merged?: boolean;        // the change ended on this pin's line
 }
 ```
 
 `handle` is a thin adapter: it filters, converts, computes, and calls `applyUpdates` once. All
 decision-making lives in pure functions so it can be tested without a running editor.
+
+`reconcileDocument` is the no-delta path used after a branch switch, a rename or `pinpoint.refresh`:
+it re-anchors every non-`missing-file` pin from `textPreview` (exact line first, then the radius).
 
 ### 4.1 Pure functions
 
@@ -217,6 +265,19 @@ export function findNearestMatch(
   radius: number,
   claimed: ReadonlySet<number>,
 ): number | undefined;
+
+export function reconcile(
+  pins: readonly Pin[],
+  updates: readonly LineUpdate[],
+  source: TextSource,
+  options: ReconcileOptions,
+): ReconcileResult;
+
+export function searchDocument(
+  pins: readonly Pin[],
+  source: TextSource,
+  radius: number,
+): LineUpdate[];
 ```
 
 | Function | Postcondition |
@@ -226,9 +287,12 @@ export function findNearestMatch(
 | `mapInside` | Exactly [line tracking §3.2](../architecture/line-tracking.md#32-mapping-table), for changes that contain the line |
 | `computeUpdates` | Sums deltas of changes above; does not run reconciliation |
 | `findNearestMatch` | Nearest by absolute distance, lower line first; skips `claimed`; `undefined` if none |
+| `reconcile` | Runs candidate resolution, orphan retry and drift correction; returns updates plus `driftSkipped` |
+| `searchDocument` | The whole-document variant used by `reconcileDocument` and the A1 fallback |
 
-Reconciliation, preview refresh, and collision resolution are performed inside `LineTracker` after
-`computeUpdates`, because they need the document's line text; they are covered by LT-04 and LT-10–12.
+Reconciliation, preview refresh, and collision resolution are performed by `reconcile` over a
+`TextSource` (a `lineCount` plus `lineText(line)`), so they stay testable without an editor and never
+materialise the document text. They are covered by LT-04 and LT-10–12.
 
 ### 4.2 Batch guards
 
@@ -238,6 +302,7 @@ Reconciliation, preview refresh, and collision resolution are performed inside `
 | Overlapping ranges (A1 violated) | `LineTracker` falls back to the whole-document search and logs |
 | No pins in the document | Early return before any allocation |
 | Empty `contentChanges` | Early return |
+| Branch switch in flight | `isBranchPending(uri)` drops the batch and records the version |
 
 ---
 
@@ -338,7 +403,7 @@ export class PinCodeLensProvider
 
   constructor(deps: { pinManager: PinManager; config: Config });
 
-  refresh(): void;
+  refresh(force?: boolean): void;
   provideCodeLenses(document: vscode.TextDocument): vscode.CodeLens[];
   dispose(): void;
 }
@@ -348,7 +413,8 @@ export class PinCodeLensProvider
 | :--- | :--- |
 | Returns at most one lens | For the active editor's line only |
 | Returns `[]` | When the document is not the active editor's, or `showCodeLens` is false |
-| Horizontal guard | `refresh()` is a no-op when the active line has not changed since the last call |
+| Horizontal guard | `refresh()` is a no-op when the active line and its pinned state are unchanged since the last call |
+| `refresh(true)` | Forces invalidation; used on editor switches and setting changes |
 | Command | `pinpoint.togglePin` with `[uriString, line]` |
 | Title | `$(pin) Pin line` or `$(pinned) Unpin line` depending on state |
 
@@ -376,9 +442,11 @@ export class PinTreeDataProvider
   });
 
   attachView(view: vscode.TreeView<PinNode>): void;
+  setFolders(folders: readonly vscode.WorkspaceFolder[]): void;
   getChildren(element?: PinNode): PinNode[];
   getTreeItem(node: PinNode): vscode.TreeItem;
   getParent(node: PinNode): PinNode | undefined;
+  getNodeForPin(pinId: string): PinItemNode | undefined;
 
   refreshAll(): void;
   refreshFile(uri: string): void;
@@ -391,6 +459,8 @@ export class PinTreeDataProvider
 | `getChildren` | Pure function of the `PinManager` snapshot; no I/O, no `await` |
 | `getTreeItem` | Reads the live snapshot for the node's identity key, so a cached node never shows stale lines |
 | `getParent` | Required for `treeView.reveal`; reconstructs the parent chain from the snapshot |
+| `getNodeForPin` | Identity node for `treeView.reveal` after a jump |
+| `setFolders` | Replaces the folder set after `onDidChangeWorkspaceFolders` and forces a root rebuild |
 | `refreshFile` | Fires `onDidChangeTreeData` with the **cached** node object; VS Code matches refreshes by object reference, and a node that was never returned cannot be refreshed |
 | `refreshAll` | Drops the node cache and fires `undefined`; stable `TreeItem.id` values preserve expansion |
 | `attachView` | Owns `view.badge` and `view.description` for the active profile |
@@ -440,20 +510,27 @@ export class GitBranchResolver implements vscode.Disposable {
 ### 9.1 Pure helpers
 
 ```typescript
-export function parseHead(
-  raw: string,
-): { branch: string; kind: 'branch' | 'detached' } | undefined;
+export interface ParsedHead {
+  branch: string;                        // 'detached' for a SHA
+  kind: 'branch' | 'detached';
+  sha?: string;                          // full SHA when detached
+}
 
-export function resolveGitDir(base: vscode.Uri, pointer: string): vscode.Uri;
+export function parseHead(raw: string): ParsedHead | undefined;
 
 export function isValidBranchName(name: string): boolean;
+
+export function normalizeBranchName(name: string): string | undefined;
+
+export function resolveGitDir(base: vscode.Uri, pointer: string): vscode.Uri | undefined;
 ```
 
 | Function | Postcondition |
 | :--- | :--- |
-| `parseHead` | `undefined` for an unparseable value; `detached` for a 40- or 64-character hex SHA |
-| `resolveGitDir` | Normalizes `\` to `/`, resolves `.` and `..`, rejects paths over 1024 chars or with more than 12 `..` segments |
-| `isValidBranchName` | Non-empty, ≤ 200 chars, no C0 control characters; case preserved |
+| `parseHead` | `undefined` for an unparseable value; `{ branch: 'detached', kind: 'detached', sha }` for a 40- or 64-character hex SHA |
+| `isValidBranchName` | Non-empty after trimming, ≤ 200 chars, no C0 control characters or DEL; case preserved |
+| `normalizeBranchName` | The trimmed name when valid, `undefined` otherwise |
+| `resolveGitDir` | Normalizes `\` to `/`, resolves `.` and `..`, rejects paths over 1024 chars, more than 12 `..` segments, or a `..` that would escape the root |
 
 These are the whole reason the module can be tested on all three platforms without a Git install.
 
@@ -468,7 +545,7 @@ These are the whole reason the module can be tested on all three platforms witho
 | Pending | `isPending` is true from a HEAD watcher event until the debounced resolution finishes, so the line tracker can ignore checkout reloads |
 | Disposal | All watchers, the debounce timer, and the folder/focus/editor listeners |
 
-### 9.3 `FileSystemWatch`
+### 9.3 `FileSystemWatch` and `uriUtils`
 
 ```typescript
 export class FileSystemWatch implements vscode.Disposable {
@@ -481,6 +558,10 @@ export class FileSystemWatch implements vscode.Disposable {
   reconcileOpenDocuments(uris: readonly string[]): void;
   dispose(): void;
 }
+
+export interface UriRename { from: string; to: string }
+export function isUriWithin(uri: string, base: string): boolean;
+export function remapUri(uri: string, renames: readonly UriRename[]): string | undefined;
 ```
 
 | Event | Response |
@@ -488,6 +569,11 @@ export class FileSystemWatch implements vscode.Disposable {
 | `onDidRenameFiles` | `PinManager.applyRenames`, then reconcile any open affected document |
 | `onDidDeleteFiles` | `PinManager.markMissing`, keeping the record |
 | `onDidCreateFiles` | `PinManager.clearMissing` for a restored path, then reconcile |
+
+`isUriWithin` and `remapUri` compare full `Uri.toString()` values (scheme, authority and
+percent-encoded path) so remote and virtual schemes survive. `remapUri` treats an exact match as a
+file rename and a path beneath `from` as a directory rename, keeping the suffix; it also remaps a
+workspace-folder key when the folder itself is renamed ([internal API §3](internal-api.md#3-pinmanager)).
 
 ---
 
@@ -515,6 +601,11 @@ construct the module without the sidebar or the branch layer; the extension alwa
 `registerCommands` returns disposables rather than pushing them into `context.subscriptions` itself, so
 the wiring stays in `extension.ts` and the module can be constructed in tests with fakes.
 
+Besides the command registrations, the module exports the pure helpers its tests use:
+`parseToggleArgs`, `formatBytes`, `refusalNotification`, `profilePins`, `activeBranches`,
+`emptyProfileMessage`, `toQuickPickItem`, `pinOnCursorLine`, `validateNote`, `pinIdFrom`, `uriFrom`,
+and `registerContextKeys` for the `pinpoint.readOnly` / `pinpoint.hasPins` context keys.
+
 Each command body follows the same shape:
 
 ```
@@ -533,6 +624,7 @@ try {
 | Event | Payload | Emitted when | Ordering |
 | :--- | :--- | :--- | :--- |
 | `PinManager.onDidChangePins` | `PinChangeEvent` | After mutation, before flush | Exactly one per `applyUpdates` batch, rename or delete |
+| `ConfigStore.onDidChange` | `readonly (keyof Config)[]` | After a re-read that changed at least one value | Before the controller that reacts to it runs |
 | `GitBranchResolver.onDidChangeBranch` | `BranchChange` | After the cache is updated, before `PinManager` reacts | One per actual change |
 | `PinCodeLensProvider.onDidChangeCodeLenses` | `void` | On line change, pin change on the active line, config change | After the state it describes |
 | `PinTreeDataProvider.onDidChangeTreeData` | `PinNode \| undefined` | Coalesced on the tree lane | After the pin snapshot is final |
@@ -540,17 +632,21 @@ try {
 The chain for a branch switch is:
 
 ```
-GitBranchResolver emits -> PinManager.setActiveBranch -> PinManager emits bulk
-  -> DecorationController + PinTreeDataProvider + PinCodeLensProvider
+GitBranchResolver emits -> extension.applyBranch -> PinManager.setActiveBranch
+  -> PinManager emits bulk -> DecorationController + PinTreeDataProvider + PinCodeLensProvider
   -> FileSystemWatch.reconcileOpenDocuments -> LineTracker.reconcileDocument
 ```
 
 The chain for a file rename is:
 
 ```
-workspace.onDidRenameFiles -> FileSystemWatch -> PinManager.applyRenames -> onDidChangePins(moved)
-  -> reconcile open documents -> LineTracker.reconcileDocument
+workspace.onDidRenameFiles -> FileSystemWatch.applyRenames -> PinManager.applyRenames
+  -> onDidChangePins(moved) -> reconcile open documents -> LineTracker.reconcileDocument
 ```
+
+The chain for a file delete is shorter: `onDidDeleteFiles` sets status only and does not reconcile,
+because the document is no longer open. A later `onDidCreateFiles` for the same path clears
+`missing-file` and reconciles.
 
 `PinManager` must be subscribed to `onDidChangeBranch` before the resolver starts watching, or the
 first switch is missed. That ordering is enforced in `activate()` ([overview §4](../architecture/overview.md#4-activation-and-lifecycle)).
@@ -582,20 +678,27 @@ export function guard(
 
 ## 13. Disposal Order
 
+`deactivate()` runs three steps itself, then VS Code disposes `context.subscriptions`:
+
 ```
-1. scheduler.flushNow()            // render anything pending, while it is still safe
-2. scheduler.dispose()             // cancel timers
-3. treeView.dispose()
-4. providers and controllers dispose()
-5. branchResolver.dispose()        // stop emitting into a half-disposed system
-6. pinManager.flush()              // final write
-7. pinManager.dispose()
-8. outputChannel.dispose()
+deactivate():
+1. scheduler.flushNow()            // run pending decoration, tree and CodeLens callbacks
+2. branchResolver.dispose()        // stop emitting into a half-disposed system
+3. await pinManager.flush()        // final write
+```
+
+```
+VS Code then disposes context.subscriptions in registration order:
+4. output channel logger, ConfigStore
+5. PinManager, GitBranchResolver (already disposed), the folder and branch listeners, LineTracker,
+   FileSystemWatch, RenderScheduler, DecorationController, PinCodeLensProvider, PinTreeDataProvider,
+   the tree view, the CodeLens registration, the selection/editor/pin/config/window listeners
+6. commands and context keys
 ```
 
 Flushing before disposing is what prevents the last edit before window close from being lost. Disposing
-the resolver before `PinManager` prevents a late branch event from mutating a manager that is already
-torn down.
+the resolver before `PinManager` flushes prevents a late branch event from mutating a manager that is
+already torn down.
 
 ---
 
@@ -610,6 +713,7 @@ torn down.
 | `parseHead`, `resolveGitDir`, `isValidBranchName` | `GitBranchResolver` | BR-03, BR-05…BR-09 without a repository |
 | Injected `resolve`, `clock`, `watch: false` | `GitBranchResolver` | BR-02, BR-08, BR-10 without a watcher |
 | `applyRenames`, `markMissing`, `clearMissing` | `PinManager` | FS-01, FS-02 without a file system |
+| `isUriWithin`, `remapUri` | `uriUtils` | Rename mapping without a file system |
 | `CommandDeps` | `registerCommands` | Command tests with fake manager and view |
 
 The integration tests use a real Extension Development Host; the unit tests use these seams. The split

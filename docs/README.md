@@ -4,7 +4,8 @@
 **Audience:** Everyone.
 **Source of truth:** This index.
 
-> Any file under `docs/` that is missing from this index fails the documentation audit in Phase 7.
+> Any file under `docs/` that is missing from this index fails the documentation audit in
+> `scripts/check-docs.mjs`.
 
 ---
 
@@ -21,17 +22,19 @@
 
 ## Index
 
-Status values: **Written**, **Stub** (placeholder exists; final content scheduled in the
-[documentation suite plan](PinPoint%20Documentation%20Suite%20Plan.md)).
+Every document below is **Written**: it describes implemented behavior, or — where the status banner
+says so — an explicitly planned process such as the release. There are no stubs left.
 
-**Note:** stub documents are intentionally thin. They exist so this index has no dead links; each is
-replaced with its real content in the phase named in its header.
+| Status | Meaning |
+| :--- | :--- |
+| **Written** | Complete; describes the behavior in the header's *Source of truth* |
+| **Stub** | Placeholder kept so a link resolves; none remain |
 
 ### Root
 
 | Document | Audience | Status | Description |
 | :--- | :--- | :--- | :--- |
-| [`../README.md`](../README.md) | User | Written (planned features flagged) | Pitch, features, install, quick start, commands, settings, docs map |
+| [`../README.md`](../README.md) | User | Written | Pitch, features, install, quick start, commands, settings, docs map |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | Both | Written | Keep-a-Changelog history; `Unreleased` seeded from the roadmap |
 | [`../LICENSE`](../LICENSE) | Both | Written | MIT |
 | [`../SECURITY.md`](../SECURITY.md) | Both | Written | Supported versions, private reporting, security scope |
@@ -82,7 +85,7 @@ replaced with its real content in the phase named in its header.
 | Document | Audience | Status | Description |
 | :--- | :--- | :--- | :--- |
 | [`development/setup.md`](development/setup.md) | Contributor | Written | Prereqs, first run, debug config, logs, workspace shapes |
-| [`development/testing.md`](development/testing.md) | Contributor | Written | 44 test IDs, fixtures, determinism, manual QA, CI |
+| [`development/testing.md`](development/testing.md) | Contributor | Written | 44 test IDs across the LT/FS/BR/UI/TV matrices plus the out-of-matrix suites, fixtures, determinism, manual QA, CI |
 | [`development/release.md`](development/release.md) | Contributor | Written | Semver policy, packaging, publish, verification, rollback |
 | [`development/contributing.md`](development/contributing.md) | Contributor | Written | Doc and code conventions, commits, ADR threshold, review, DoD |
 
@@ -107,5 +110,5 @@ replaced with its real content in the phase named in its header.
 | [`../.github/ISSUE_TEMPLATE/feature_request.yml`](../.github/ISSUE_TEMPLATE/feature_request.yml) | User | Written | Feature request form |
 | [`../.github/PULL_REQUEST_TEMPLATE.md`](../.github/PULL_REQUEST_TEMPLATE.md) | Contributor | Written | PR checklist including "docs updated" |
 | [`../scripts/check-docs.mjs`](../scripts/check-docs.mjs) | Contributor | Written | Dependency-free checks: links, anchors, index, headers, terminology |
-| [`../.github/workflows/ci-implementation.yaml`](../.github/workflows/ci-implementation.yaml) | Contributor | Written | CI: build, tests and documentation structure and Markdown style |
+| [`../.github/workflows/ci-implementation.yaml`](../.github/workflows/ci-implementation.yaml) | Contributor | Written | CI: lint, tests on three OSes, documentation structure and Markdown style, SonarQube, Semgrep |
 | [`../.markdownlint-cli2.jsonc`](../.markdownlint-cli2.jsonc) | Contributor | Written | Lint configuration and documented exemptions |

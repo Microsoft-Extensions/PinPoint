@@ -5,9 +5,11 @@ visible, and the budget that keeps them from slowing the editor.
 **Audience:** Contributor.
 **Source of truth:** this document for visual behavior; `src/decorationController.ts` and
 `src/pinCodeLensProvider.ts`.
-**Status:** partially implemented — the decoration types, gutter assets, active-line hint, redraw
-scheduler, CodeLens, live settings and performance instrumentation exist. The source has no literal
-colours outside the allowed asset fill; the real-window light/dark/high-contrast pass is still pending.
+**Status:** implemented — the decoration types, gutter assets, active-line hint, redraw scheduler,
+CodeLens, live settings, theme guard and performance instrumentation exist
+(`src/decorationController.ts`, `src/pinCodeLensProvider.ts`, `src/renderScheduler.ts`,
+`src/renderMetrics.ts`). The source has no literal colours outside the allowed asset fill; the
+real-window light/dark/high-contrast pass (`UI-07`) is still pending.
 
 This layer is the only part of PinPoint the user sees while typing. Everything here is subject to two
 constraints that outrank aesthetics:
@@ -42,8 +44,9 @@ Inputs consumed:
 
 ## 2. Decoration Types
 
-Five types are created once in `activate()` and held for the extension's lifetime. Creating a
-decoration type per render is a leak: VS Code caches them, and the disposables accumulate.
+Five types are created once in the `DecorationController` constructor and held for the extension's
+lifetime. Creating a decoration type per render is a leak: VS Code caches them, and the disposables
+accumulate.
 
 | ID (constant) | Purpose | `createTextEditorDecorationType` options |
 | :--- | :--- | :--- |
@@ -144,8 +147,10 @@ md.supportHtml = false;
 `isTrusted = true` is safe here: the only embedding is a command id PinPoint registers itself, and the
 arguments are a document URI and an integer line.
 
-The hint is removed when the cursor leaves the line, when the line already holds an active pin, when
-the document is not the active editor, and when `decorationStyle` is `'none'`.
+The hint is removed when the cursor leaves the line, when the line already holds any pin regardless of
+status, when the document is not the active editor, and when `decorationStyle` is `'none'`. It is only
+drawn for the active editor's own document (`activeHintOptions` returns `[]` for any other editor), so
+a second split view of the same file does not show a second hint.
 
 ---
 
@@ -198,11 +203,11 @@ class PinCodeLensProvider implements vscode.CodeLensProvider {
 | Trigger | Fire? |
 | :--- | :--- |
 | Selection moves to a **different line** in the same document | Yes |
-| Selection moves within the same line (horizontal cursor movement) | **No** — guarded by a cached `lastLensLine` per document |
-| Active editor changes | Yes |
+| Selection moves within the same line (horizontal cursor movement) | **No** — guarded by a cached `{ line, pinned }` per document |
+| Active editor changes | Yes, forced (`refresh(true)`) |
 | A pin is created or removed on the active line | Yes |
 | Pin state changes elsewhere in the document | No |
-| `pinpoint.showCodeLens` changes | Yes, and the provider returns `[]` when disabled |
+| `pinpoint.showCodeLens` changes | Yes, forced, and the provider returns `[]` when disabled |
 | Document edits that move the cursor line | Yes, via the selection change that accompanies them |
 
 The horizontal-movement guard matters: `onDidChangeTextEditorSelection` fires on every arrow key
@@ -218,8 +223,12 @@ One scheduler owns three lanes so that triggers cannot stampede the editor.
 | Lane | Delay | Coalescing key | Work |
 | :--- | :--- | :--- | :--- |
 | Decorations | `pinpoint.debounceMs` (default 75) | `uri.toString()` | Recompute and apply all decoration types for that editor |
-| Tree | 200 ms | none | `PinTreeDataProvider._onDidChangeTreeData` (see [tree view](treeview.md)) |
-| CodeLens | 0 ms, microtask | document | `refresh()` |
+| Tree | 200 ms, fixed | none | `PinTreeDataProvider` dirty set drains (see [tree view](treeview.md)) |
+| CodeLens | 0 ms, microtask | none | `PinCodeLensProvider.refresh()` |
+
+`RenderScheduler` (`src/renderScheduler.ts`) exposes `scheduleDecoration(uri, render)`,
+`scheduleTree(refresh)`, `scheduleCodeLens(refresh)`, `flushNow()` and `dispose()`. A throwing
+callback is logged and dropped; it never propagates into the caller's event handler.
 
 | Trigger | Lanes invalidated |
 | :--- | :--- |
@@ -230,7 +239,7 @@ One scheduler owns three lanes so that triggers cannot stampede the editor.
 | `onDidChangeActiveTextEditor` | decorations for previous and new editor, CodeLens |
 | `onDidChangeVisibleTextEditors` | decorations for the newly visible editors |
 | `onDidChangeConfiguration` | recreate types if `decorationStyle` changed; decorations for all; CodeLens if `showCodeLens` changed |
-| `deactivate()` | clear all decorations, dispose types and the scheduler |
+| `deactivate()` | `flushNow()` runs pending decorations, tree and CodeLens callbacks, then the scheduler disposes without running anything |
 
 **Debounce semantics:** the timer restarts on each trigger for a URI. A burst of 40 keystrokes
 produces one redraw, 75 ms after typing stops — not 40 redraws. A redraw always computes from the
@@ -242,28 +251,24 @@ current pin snapshot and the current document, never from a queued delta.
 render(editor):
   uri = editor.document.uri.toString()
   pins = pinManager.pinsForDocument(uri)          # active branch, this folder
-  if pins is empty: clear all five types; return
+  plan = buildDecorationPlan(pins, lineCount, config.decorationStyle)   # pure
 
-  active = []
-  orphaned = []
-  highlights = []
-  notes = []
+  for each pin, line = clamp(pin.line, 0, lineCount - 1)
+    active     -> gutterActive range + lineHighlight range
+    active+note-> noteSuffix range, after.contentText = '  ' + note
+    orphaned   -> gutterOrphaned range; note suffix without the indent
+    missing    -> gutterOrphaned range, no highlight, no note
 
-  for pin in pins:
-    line = clamp(pin.line, 0, editor.document.lineCount - 1)
-    if pin.status == 'active':
-      active.push(range(line))
-      highlights.push(range(line))
-      if pin.note: notes.push(noteOption(line, pin.note))
-    else:
-      orphaned.push(range(line))
-
-  editor.setDecorations(gutterActive, active)
-  editor.setDecorations(gutterOrphaned, orphaned)
-  editor.setDecorations(lineHighlight, highlights)
-  editor.setDecorations(noteSuffix, notes)
+  editor.setDecorations(gutterActive, plan.active)
+  editor.setDecorations(gutterOrphaned, plan.orphaned)
+  editor.setDecorations(lineHighlight, plan.highlights)
+  editor.setDecorations(noteSuffix, plan.notes)
   applyActiveHint(editor)                          # §4
 ```
+
+`buildDecorationPlan`, `activeHintLine`, `pinCommandLink` and `pinHover` are pure exported helpers, so
+every row above is unit-tested without an editor. One `MarkdownString` hover is built per pin and
+shared by the ranges that pin contributes.
 
 Clamping is defensive: a pin can be `orphaned` at a line beyond the current document length, and
 `setDecorations` with an out-of-range position is ignored by VS Code but produces warnings.

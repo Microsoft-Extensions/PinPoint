@@ -5,9 +5,10 @@ and the order in which they start.
 **Audience:** Contributor.
 **Source of truth:** this document for structure; `src/extension.ts` for wiring.
 **Status:** implemented for the core engine, visual layer, sidebar, commands and branch layer —
-`PinManager`, persistence, `LineTracker`, `ConfigStore`, `DecorationController`,
-`PinCodeLensProvider`, `PinTreeDataProvider`, `GitBranchResolver`, `FileSystemWatch`, and all six
-commands exist under `src/`.
+`PinManager`, persistence, `LineTracker`, `ConfigStore`, `RenderScheduler`, `RenderMetrics`,
+`DecorationController`, `PinCodeLensProvider`, `PinTreeDataProvider`, `GitBranchResolver`,
+`FileSystemWatch`, `uriUtils`, and all six commands exist under `src/`. The only open items are the
+manual gate checks recorded in the [roadmap](../roadmap/implementation-plan.md).
 
 This document is the entry point to the rest of the architecture set. Each component named here has a
 dedicated document with its detailed contract:
@@ -63,13 +64,14 @@ flowchart TB
 
     subgraph EXT["PinPoint extension host"]
         ACT["extension.ts<br/>activate / deactivate"]
-        CMD["Command registry<br/>togglePin, jumpTo"]
+        CMD["Command registry<br/>togglePin, jumpTo, setNote, removePin, revealFile, refresh"]
         PM["PinManager<br/>sole writer of pin state"]
         LT["LineTracker<br/>delta engine"]
         DC["DecorationController<br/>gutter, highlight, note"]
         CLP["PinCodeLensProvider"]
         TDP["PinTreeDataProvider"]
         GBR["GitBranchResolver"]
+        FSW["FileSystemWatch<br/>rename / delete / restore"]
     end
 
     ACT --> PM
@@ -78,11 +80,12 @@ flowchart TB
     ACT --> CLP
     ACT --> TDP
     ACT --> GBR
+    ACT --> FSW
     ACT --> CMD
 
     CMD --> PM
     ED -- "onDidChangeTextDocument" --> LT
-    LT -- "applyDelta()" --> PM
+    LT -- "applyUpdates()" --> PM
     PM -- "onDidChangePins" --> DC
     PM -- "onDidChangePins" --> TDP
     PM -- "onDidChangePins" --> CLP
@@ -94,31 +97,36 @@ flowchart TB
     SIDE -- "pinpoint.jumpTo" --> CMD
     GBR -- "onDidChangeBranch" --> PM
     GBR -- "read .git/HEAD" --> WFS
+    FSW -- "applyRenames / markMissing / clearMissing" --> PM
+    FSW -- "reconcileDocument" --> LT
     ED -- "onDidChangeTextEditorSelection" --> CLP
     ED -- "onDidChangeTextEditorSelection" --> DC
     CFG -- "onDidChangeConfiguration" --> DC
+    CFG -- "onDidChangeConfiguration" --> CLP
 ```
 
 ### Component table
 
-| Component | Planned source | Responsibility | Consumes | Emits |
+| Component | Source | Responsibility | Consumes | Emits |
 | :--- | :--- | :--- | :--- | :--- |
-| **Activation entry** | `src/extension.ts` | Constructs everything in dependency order, registers `context.subscriptions`, owns teardown. Contains no pin logic. | `activate()`, `deactivate()` | — |
-| **`PinManager`** | `src/pinManager.ts` | The only module allowed to mutate pins. Holds the in-memory registry, applies deltas, assigns statuses, schedules persistence, and announces changes. | Command requests, `LineTracker.applyDelta()`, `GitBranchResolver` branch changes, file rename/delete events | `onDidChangePins: Event<PinChangeEvent>` |
-| **`LineTracker`** | `src/lineTracker.ts` | Converts a `TextDocumentChangeEvent` into per-pin movement instructions. Owns delta arithmetic and orphan decisions; does not own pin objects. | `workspace.onDidChangeTextDocument` | `applyDelta()` calls into `PinManager` |
-| **`DecorationController`** | `src/decorationController.ts` | Creates and disposes decoration types; renders gutter icons, highlights, and notes for visible editors, batched by a debounce. | `PinManager.onDidChangePins`, `onDidChangeActiveTextEditor`, `onDidChangeVisibleTextEditors`, `onDidChangeTextEditorSelection`, `onDidChangeConfiguration` | Editor decoration updates |
-| **`PinCodeLensProvider`** | `src/pinCodeLensProvider.ts` | Renders one clickable lens above the active line; invalidates when the selection moves. | `onDidChangeTextEditorSelection`, `onDidChangeActiveTextEditor`, `PinManager.onDidChangePins` | `onDidChangeCodeLenses` |
-| **`PinTreeDataProvider`** | `src/pinTreeDataProvider.ts` | Supplies the activity-bar tree: `folder → file → pin`, with status icons and hover previews. | `PinManager.onDidChangePins`, `onDidChangeWorkspaceFolders` | `onDidChangeTreeData` |
-| **`GitBranchResolver`** | `src/gitBranchResolver.ts` | Resolves each workspace folder's current branch from `.git/HEAD`, watches for changes, falls back to `default`. | `.git/HEAD` file watcher, `onDidChangeWorkspaceFolders`, window focus | `onDidChangeBranch: Event<{ folderUri, branch }>` |
-| **`FileSystemWatch`** | `src/fileSystemWatch.ts` | Rewrites pins on rename, marks them `missing-file` on delete, and clears that status when a file returns. | `onDidRenameFiles`, `onDidDeleteFiles`, `onDidCreateFiles` | `PinManager` calls |
-| **Command registry** | `src/commands/index.ts` | Thin adapters: read the active editor or tree selection, call `PinManager`, delegate reveal to VS Code. | `pinpoint.togglePin`, `pinpoint.jumpTo`, `pinpoint.setNote`, `pinpoint.removePin`, `pinpoint.revealFile`, `pinpoint.refresh` | Commands registered on `context.subscriptions` |
+| **Activation entry** | `src/extension.ts` | Constructs everything in dependency order, registers `context.subscriptions`, owns teardown. Contains no pin logic. | `activate()`, `deactivate()` | `PinPointApi` (`getConfig`, `getPinCount`, `getBranch`) |
+| **`PinManager`** | `src/pinManager.ts` | The only module allowed to mutate pins. Holds the in-memory registry, applies update batches, assigns statuses, schedules persistence, and announces changes. | Command requests, `LineTracker` update batches, `GitBranchResolver` branch changes, file rename/delete/restore calls | `onDidChangePins: Event<PinChangeEvent>` |
+| **`LineTracker`** | `src/lineTracker.ts` | Converts a `TextDocumentChangeEvent` into per-pin movement instructions. Owns delta arithmetic, orphan decisions and reconciliation; does not own pin objects. Also re-anchors a document on demand after a branch switch or rename. | `workspace.onDidChangeTextDocument`, `reconcileDocument()` from `FileSystemWatch` | `applyUpdates()` calls into `PinManager` |
+| **`ConfigStore`** | `src/config.ts` | Reads the four `pinpoint.*` settings, applies defaults and clamping, and exposes a live `Config` object plus a resource-scoped radius lookup. | `workspace.onDidChangeConfiguration` | `onDidChange(keys)` |
+| **`RenderScheduler`** | `src/renderScheduler.ts` | Owns the decoration, tree and CodeLens lanes so redraws coalesce instead of stampeding. | Schedule calls from the controllers, `pinpoint.debounceMs` | Deferred callbacks |
+| **`DecorationController`** | `src/decorationController.ts` | Creates and disposes decoration types; renders gutter icons, highlights, notes and the active-line hint for visible editors, batched by a debounce. Records render timings. | `PinManager.onDidChangePins`, `onDidChangeActiveTextEditor`, `onDidChangeVisibleTextEditors`, `onDidChangeTextEditorSelection`, `onDidChangeTextDocument` | Editor decoration updates; p95 through `RenderMetrics` |
+| **`PinCodeLensProvider`** | `src/pinCodeLensProvider.ts` | Renders one clickable lens above the active line; invalidates when the selection moves. | `onDidChangeTextEditorSelection`, `onDidChangeActiveTextEditor`, `PinManager.onDidChangePins`, `pinpoint.showCodeLens` | `onDidChangeCodeLenses` |
+| **`PinTreeDataProvider`** | `src/pinTreeDataProvider.ts` | Supplies the activity-bar tree: `folder → file → pin`, with status icons, tooltips, badge and branch description. | `PinManager.onDidChangePins`, `setFolders` after `onDidChangeWorkspaceFolders` | `onDidChangeTreeData` |
+| **`GitBranchResolver`** | `src/gitBranchResolver.ts` | Resolves each workspace folder's current branch from `.git/HEAD`, watches for changes, falls back to `default`. | `.git` and `HEAD` file watchers, `onDidChangeWorkspaceFolders`, window focus, active editor staleness | `onDidChangeBranch: Event<{ folderUri, branch, previous }>` |
+| **`FileSystemWatch`** | `src/fileSystemWatch.ts` | Rewrites pins on rename, marks them `missing-file` on delete, and clears that status when a file returns; then reconciles affected open documents. | `onDidRenameFiles`, `onDidDeleteFiles`, `onDidCreateFiles` | `PinManager` calls, `LineTracker.reconcileDocument` |
+| **Command registry** | `src/commands/index.ts` | Thin adapters: read the active editor or tree selection, call `PinManager`, delegate reveal to VS Code. | `pinpoint.togglePin`, `pinpoint.jumpTo`, `pinpoint.setNote`, `pinpoint.removePin`, `pinpoint.revealFile`, `pinpoint.refresh` | Commands registered on `context.subscriptions`, `pinpoint.readOnly` / `pinpoint.hasPins` context keys |
 
 ### Deliberate omissions
 
 | Not a component | Why |
 | :--- | :--- |
 | A separate persistence layer | One consumer, one producer. A `PersistenceService` would add an interface and an ordering problem without isolating anything. Persistence is a private method pair on `PinManager`. |
-| An event bus | Three listeners, all known at activation. `EventEmitter` on `PinManager` is sufficient. |
+| An event bus | Every subscriber is a known module created at activation, so a direct `EventEmitter` on `PinManager` is sufficient. |
 | A parser for `.git` beyond `HEAD` | PinPoint needs a branch name, not repository state. Reading `config` or refs would expand the security surface described in [SECURITY.md](../../SECURITY.md). |
 
 ---
@@ -129,7 +137,7 @@ flowchart TB
 changes; they never mutate a `Pin` object or write to the Memento.
 
 ```
-edit ──▶ LineTracker.delta ──▶ PinManager.applyDelta ──▶ onDidChangePins
+edit ──▶ LineTracker.delta ──▶ PinManager.applyUpdates ──▶ onDidChangePins
                                                               ├──▶ DecorationController (debounced render)
                                                               ├──▶ PinTreeDataProvider (tree refresh)
                                                               └──▶ PinCodeLensProvider (lens refresh)
@@ -153,7 +161,7 @@ sequenceDiagram
     participant ED as Editor
 
     U->>CMD: pinpoint.togglePin on line 42
-    CMD->>PM: createPin(uri, line 42, textPreview)
+    CMD->>PM: togglePin(uri, line 42, textPreview)
     PM->>M: schedule flush
     PM-->>DC: onDidChangePins(added, uri)
     DC->>DC: debounce 75 ms
@@ -161,8 +169,8 @@ sequenceDiagram
 
     U->>ED: paste 10 lines above line 10
     ED-->>LT: onDidChangeTextDocument (change range 10..10)
-    LT->>LT: delta = +10 for uri
-    LT->>PM: applyDelta(uri, shifts, batchId)
+    LT->>LT: delta = +10 for uri, then reconcile textPreview
+    LT->>PM: applyUpdates(uri, updates)
     PM->>PM: pin.line: 42 to 52
     PM->>M: schedule flush
     PM-->>DC: onDidChangePins(moved, uri)
@@ -175,16 +183,20 @@ sequenceDiagram
 sequenceDiagram
     autonumber
     participant GBR as GitBranchResolver
+    participant ACT as extension.ts
     participant PM as PinManager
+    participant LT as LineTracker
     participant DC as DecorationController
     participant TDP as PinTreeDataProvider
 
-    GBR->>GBR: .git/HEAD changed -> resolve branch
-    GBR-->>PM: onDidChangeBranch(folderUri, "feature/auth")
+    GBR->>GBR: .git/HEAD changed -> debounce 250 ms -> resolve branch
+    GBR-->>ACT: onDidChangeBranch(folderUri, "feature/auth")
+    ACT->>PM: setActiveBranch(folderUri, "feature/auth")
     PM->>PM: switch active bucket for folderUri
     PM-->>DC: onDidChangePins(bulk, folderUri)
     PM-->>TDP: onDidChangePins(bulk, folderUri)
-    DC->>DC: clear decorations, redraw from new bucket
+    DC->>DC: schedule render, redraw from new bucket
+    ACT->>LT: reconcileDocument for each open document
 ```
 
 A branch change is a **bulk** change: every decoration in that folder is invalidated at once, because
@@ -197,36 +209,39 @@ the visible pin set is replaced rather than edited.
 `activate()` runs in this order. The sequence is a dependency order, not a preference: each step
 depends on every step above it.
 
-1. **Create the output channel** `PinPoint` for diagnostics.
-2. **Load persisted state** — one Memento read of `pinpoint.state`, then validate and migrate
-   ([data model §4](data-model.md#4-migrations)). A corrupt blob is backed up, never silently
-   dropped.
-3. **Resolve initial branches** for every workspace folder through `GitBranchResolver`, before any
-   pin is loaded into memory, so pins land in the correct bucket.
-4. **Construct `PinManager`** with the loaded state and the resolved folder branches.
-5. **Construct `LineTracker`** and subscribe it to document changes.
-6. **Construct `DecorationController`**, register its decoration types, and render once for currently
-   visible editors.
-7. **Register the tree view** via `createTreeView`, keeping the returned view disposable.
-8. **Register the CodeLens provider** for language selector `*`, and keep its disposable.
-9. **Register commands** (`pinpoint.togglePin`, `pinpoint.jumpTo`, `pinpoint.setNote`,
-   `pinpoint.removePin`, `pinpoint.revealFile`, `pinpoint.refresh`) and their keybindings.
-10. **Register remaining listeners** — file rename, file delete, workspace folder changes,
-    configuration changes, and the `GitBranchResolver` branch event.
-11. **Push every disposable into `context.subscriptions`.**
+1. **Create the output channel** `PinPoint` for diagnostics, and construct `ConfigStore` so the first
+   render already has the user's settings.
+2. **Construct `PinManager`** with every workspace folder. It reads `pinpoint.state` once, then
+   validates and migrates it ([data model §4](data-model.md#4-migrations)); a corrupt blob is backed up,
+   never silently dropped. Every folder starts under `default` until its branch resolves.
+3. **Construct `RenderScheduler` and `GitBranchResolver`**, then the controllers
+   (`DecorationController`, `PinCodeLensProvider`, `PinTreeDataProvider`) and the tree view.
+4. **Construct `LineTracker` and `FileSystemWatch`**, then subscribe `PinManager` to
+   `onDidChangeBranch` (before the resolver can emit) and register the folder, branch, selection,
+   configuration and window-state listeners.
+5. **Register commands** (`pinpoint.togglePin`, `pinpoint.jumpTo`, `pinpoint.setNote`,
+   `pinpoint.removePin`, `pinpoint.revealFile`, `pinpoint.refresh`), their keybindings and the
+   `pinpoint.readOnly` / `pinpoint.hasPins` context keys.
+6. **Push every disposable into `context.subscriptions`.**
+7. **Resolve the initial branch** for every workspace folder. Each resolution calls
+   `PinManager.setActiveBranch`, then reconciles the open documents so the first render shows the
+   right profile rather than `default`.
+8. **Return the `PinPointApi`** (`getConfig`, `getPinCount`, `getBranch`) for tests and diagnostics.
 
 `deactivate()` must:
 
-1. **Flush pending writes synchronously** — a debounced persistence timer is cancelled and the final
-   state written, otherwise the last edit before window close is lost.
-2. Dispose the tree view, CodeLens provider, decoration types, watchers, and output channel.
+1. **Flush pending renders** — `scheduler.flushNow()` runs decoration, tree and CodeLens callbacks
+   while the drawing path is still valid.
+2. **Dispose the branch resolver before the manager** — a late branch event must not mutate a
+   half-disposed registry.
+3. **Flush pending writes** — `await PinManager.flush()` writes the final state; VS Code then disposes
+   `context.subscriptions` (the tree view, providers, watchers and output channel).
 
 ### Activation trigger
 
-Planned `activationEvents`: `onStartupFinished` plus the tree view's own activation. Decorations
-cannot be restored lazily without a visible window of "pins appear late", so startup activation is
-the honest choice. Recorded in [`reference/contributions.md`](../reference/contributions.md) when the
-manifest exists.
+`activationEvents` is `["onStartupFinished"]`. Decorations cannot be restored lazily without a visible
+window of "pins appear late", so startup activation is the honest choice
+([contributions §1](../reference/contributions.md#1-identity-and-top-level-fields)).
 
 ---
 
@@ -237,8 +252,9 @@ handler can break unrelated extensions, so:
 
 - **Every event handler is wrapped.** A failure is caught, written to the `PinPoint` output channel
   with the event name and affected URI, and swallowed. The handler never rethrows.
-- **Degrade, do not disable.** If branch resolution fails, the folder uses the `default` profile. If
-  a file is unreadable, its pins become `missing-file`. Neither condition stops the rest.
+- **Degrade, do not disable.** If branch resolution fails, the folder keeps its last known profile (or
+  uses `default` on a first read). If a file is deleted, its pins become `missing-file`. Neither
+  condition stops the rest.
 - **Never write on a read error.** A failed decode leaves stored data untouched rather than
   replacing it with an empty document.
 - **No synchronous filesystem access on the drawing path.** Branch metadata is read asynchronously;
@@ -255,7 +271,9 @@ handler can break unrelated extensions, so:
 | How a pin looks | `src/decorationController.ts` | [visual-layer.md](visual-layer.md) |
 | What the sidebar shows | `src/pinTreeDataProvider.ts` | [treeview.md](treeview.md) |
 | How a branch is detected | `src/gitBranchResolver.ts` | [branch-isolation.md](branch-isolation.md), `BR-*` tests |
+| How a rename or delete is handled | `src/fileSystemWatch.ts`, `src/uriUtils.ts` | [data-model.md §6](data-model.md#6-folder-lifecycle), `FS-*` tests |
 | A new command | `src/commands/` and the manifest | [commands.md](../reference/commands.md) |
+| A new setting | `src/config.ts` and the manifest | [settings.md](../reference/settings.md) |
 
 No change is complete without the corresponding document update; see
 [contributing](../development/contributing.md).

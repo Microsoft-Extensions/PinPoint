@@ -3,8 +3,9 @@
 **Purpose:** Turn a green `main` into a published, verified version, and know what to do when it is
 wrong.
 **Audience:** Contributor with publish rights.
-**Source of truth:** this document; `CHANGELOG.md` for what actually shipped.
-**Status:** planned — no release has been made. `publisher` is still the placeholder `OWNER`
+**Source of truth:** this document for the process; `CHANGELOG.md` for what actually shipped.
+**Status:** implemented — the package, source tree, tests and tooling exist. Release
+**Not started**; `publisher` is still the placeholder `OWNER` and no version has been published
 (DEC-010).
 
 ---
@@ -70,6 +71,7 @@ Produces `pinpoint-<version>.vsix`.
 .github/**
 src/**
 docs/**
+scripts/**
 out/test/**
 **/*.map
 **/*.ts
@@ -77,6 +79,7 @@ node_modules/**
 tsconfig.json
 .eslintrc*
 eslint.config.*
+.markdownlint-cli2.jsonc
 .vscode-test/**
 ```
 
@@ -86,6 +89,7 @@ eslint.config.*
 | `**/*.map` | Sourcemaps are development aid; they add size for a package nobody debugs from the Marketplace |
 | `out/test/**` | Test code has no runtime role |
 | `docs/**` | The Marketplace page is derived from `README.md`, not the docs tree |
+| `scripts/**` | Documentation checks are development tooling |
 | `node_modules/**` | Runtime `dependencies` is empty; anything here is dev-only |
 | `.vscode-test/**` | Downloaded VS Code must never ship |
 

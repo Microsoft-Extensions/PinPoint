@@ -209,11 +209,11 @@ A badge of `0` is not shown, because a visible zero looks like an error state.
 | Pin context menu | `PinNode` | `pinpoint.removePin` | Removes without opening the file |
 | File context menu | `FileNode` | `pinpoint.revealFile` | Opens the file without jumping |
 | View title | — | `pinpoint.refresh` | Forces a full rebuild; exists for support, not daily use |
+| View welcome | empty state | `pinpoint.togglePin` | Pins the current line from the empty state |
 
 `pinpoint.refresh` also re-runs the decoration pass for visible editors. It re-resolves `.git/HEAD` for
 every folder through `GitBranchResolver` before rebuilding, so a missed watcher event is recoverable
 from the command.
-| View welcome | empty state | `pinpoint.togglePin` | Pins the current line from the empty state |
 
 Context menus are gated by the `contextValue` values in §3, using `view/item/context` menu
 contributions. `pinpoint.removePin` takes the pin id and never depends on the active editor, so it

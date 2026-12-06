@@ -122,7 +122,7 @@ for exactly this reason (DEC-024).
 | Where | Pure logic → `src/test/unit/`; anything with a document or file → `src/test/suite/` |
 | Naming | Test title starts with its ID: `LT-03 does not orphan a merged line` |
 | New behavior | Brings a test ID or extends an existing one, and the ID is named in the PR |
-| Fixtures | Built at runtime; never commit a `.git` directory ([testing §4](testing.md#4-fixtures)) |
+| Fixtures | Built at runtime in the OS temp directory; never commit a `.git` directory ([testing §4](testing.md#4-fixtures)) |
 | Time | Injected clocks; never `sleep` to wait for a debounce |
 | Failing on one platform | Do not skip. Path handling differences are real bugs |
 
@@ -246,7 +246,8 @@ dozen lines of VS Code API or a pure function.
 
 ## 12. Documentation Checks
 
-Two checks run in CI (`.github/workflows/docs.yml`) and can be run locally:
+Two checks run in CI (the `Docs` job of
+[`ci-implementation.yaml`](../../.github/workflows/ci-implementation.yaml)) and can be run locally:
 
 ```bash
 node scripts/check-docs.mjs
@@ -259,15 +260,14 @@ npx --yes markdownlint-cli2@0.13.0
 | `markdownlint-cli2` | Style rules in `.markdownlint-cli2.jsonc` are violated |
 
 `check-docs.mjs` uses only Node builtins, so it runs without `npm install`. This is deliberate: the
-repository has no root `package.json` until the extension is scaffolded, and the manifest must not be
-created early just to run a link check (DEC-029).
+check must never depend on the extension's dependency tree (DEC-029).
 
 Both checks are development-only and never ship in the `.vsix`
 ([ADR-0001](../decisions/0001-zero-external-dependencies.md)).
 
 Fix a failure rather than disabling a rule. The only exemptions are the archived blueprint
-(`docs/archive/`, excluded from linting) and the `.github` templates, whose links resolve from the
-repository root rather than from `.github/`.
+(`docs/archive/`, excluded from linting), the downloaded editor under `.vscode-test/`, and the
+`.github` templates, whose links resolve from the repository root rather than from `.github/`.
 
 ---
 

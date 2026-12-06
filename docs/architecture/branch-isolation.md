@@ -6,7 +6,8 @@ Git extension, how it notices a change, and what it does when the answer is unav
 **Source of truth:** this document for behavior; `src/gitBranchResolver.ts` for the implementation.
 **Status:** implemented — `GitBranchResolver` resolves `.git/HEAD` through `workspace.fs`, validates
 names, watches for changes with debounce, and falls back on focus and staleness. `BR-01`–`BR-10` are
-covered by `src/test/suite/branchResolver.test.ts` and `src/test/unit/branchResolver.test.ts`.
+covered by `src/test/suite/branchResolver.test.ts` and `src/test/unit/branchResolver.test.ts`. The
+switch-window rule and `reconcileDocument` are covered in `src/test/suite/lt.integration.test.ts`.
 
 Related: [ADR-0003](../decisions/0003-standalone-git-over-git-extension-api.md) for why the Git
 extension is not used, [ADR-0006](../decisions/0006-branch-keying-in-multi-root.md) for why branch
@@ -49,7 +50,7 @@ solved.
 
 ## 3. Resolution Algorithm
 
-Runs once per folder at activation, then only on an invalidation trigger (§6).
+Runs once per folder at activation, then only on an invalidation trigger (§4).
 
 ### 3.1 Steps
 
@@ -148,6 +149,17 @@ Dev Containers, WSL, and virtual file systems have no meaningful local `fsPath` 
 host's side of the boundary. `vscode.workspace.fs` is the only file API that works everywhere the
 extension can run. This is correction C2 and it affects the module's test matrix (**BR-04**).
 
+The shipped implementation is close to the sketch above but adds three things the sketch omits, all
+in `src/gitBranchResolver.ts`:
+
+| Addition | Why |
+| :--- | :--- |
+| `isNotFound(err)` check on the `stat` | A missing `.git` is `no-git`; any other stat failure is a `read-error` that keeps the last branch instead of pretending there is no repository |
+| A 2 s timeout (`HEAD_READ_TIMEOUT_MS`) around the `HEAD` read and an optional `logger` | A hung network file system must not hang activation; the timeout becomes a logged `read-error` |
+| A separate `resolveBranchAt(rootUri)` entry point | Tests and callers can resolve a bare folder URI without constructing a `WorkspaceFolder` |
+
+A detached HEAD additionally logs the full commit SHA, so a support report can name it (§3.4).
+
 ### 3.3 Name validation
 
 | Rule | Reason |
@@ -214,14 +226,20 @@ delete and a create, not a write. The resolver must not act on a single event.
 
 | Trigger | Timing |
 | :--- | :--- |
-| `.git/HEAD` watcher event | Debounced 250 ms, then resolve once |
-| `.git` watcher event (worktree: file replaced) | Debounced 250 ms; re-resolve `gitdir` first |
-| Resolved `<gitdir>/HEAD` watcher event (outside the folder) | Debounced 250 ms |
-| Window regains focus | Resolve immediately; catches missed events |
+| `.git` watcher event (directory replaced, or a worktree's `.git` file) | Mark the folder pending, debounce 250 ms, then re-resolve `gitdir` and `HEAD` |
+| Resolved `<gitdir>/HEAD` watcher event (outside the folder) | Mark the folder pending, debounce 250 ms, then resolve |
+| Window regains focus | Resolve every folder immediately; catches missed events |
 | Active editor changes | Resolve if the last resolution for that folder is older than 5 s |
 | `pinpoint.togglePin` invoked | Resolve if older than 5 s, before creating the pin |
+| `pinpoint.refresh` invoked | Force-resolve every folder, then reconcile open documents |
 | Workspace folders added or removed | Add or dispose that folder's watchers |
 | `deactivate()` | Dispose all watchers |
+
+The resolver watches `.git` itself and, once `gitdir` is known, `<gitdir>/HEAD`. Watching `.git`
+catches a worktree whose `.git` file is rewritten; watching the resolved `HEAD` catches the normal
+checkout, where `HEAD.lock` is renamed over `HEAD`. Both feed the same pending-and-debounce path, and
+the watcher set is only rebuilt when the watched paths actually change, so a re-resolution does not
+drop events in between.
 
 **Watcher reliability (correction C7).** File watching of dot-directories is not guaranteed on every
 platform, and is weakest on remote and virtual file systems. The focus and staleness triggers exist so
@@ -237,6 +255,10 @@ cache: Map<folderUri, { branch, gitDir, resolvedAt }>
 - Resolution is cached; the cache is the answer for every consumer.
 - `onDidChangeBranch` fires **only** when the resolved name differs from the cached name. A repeated
   resolution of the same branch is silent; the tree must not rebuild on every focus change.
+- A `read-error` is never cached: the previous branch is kept and no event fires, so a transient
+  failure cannot look like a profile switch.
+- `isPending(folderUri)` is true from the watcher event until the debounced resolution finishes. The
+  line tracker uses it to drop the checkout's document reloads (§6.1).
 - `PinManager` reacts by switching `activeBranch` for that folder and emitting a **bulk** pin change:
   the visible pin set is replaced, not edited.
 
@@ -253,13 +275,14 @@ sequenceDiagram
 
     Git->>FS: HEAD.lock rename -> HEAD replaced
     FS-->>GBR: delete + create events
-    GBR->>GBR: debounce 250 ms
+    GBR->>GBR: mark folder pending, debounce 250 ms
     GBR->>Git: read HEAD
-    GBR->>GBR: compare with cache
+    GBR->>GBR: compare with cache, clear pending
     GBR-->>PM: onDidChangeBranch(folderUri, "feature/auth")
     PM->>PM: activeBranch = "feature/auth"
     PM-->>DC: onDidChangePins(bulk)
-    DC->>DC: clear, then redraw from new bucket
+    DC->>DC: schedule render, redraw from new bucket
+    PM->>LT: reconcileDocument per open document
 ```
 
 ---
@@ -289,9 +312,9 @@ correct, so the two must be distinguished at the point of failure, not later.
 
 | Event | `PinManager` response |
 | :--- | :--- |
-| Folder first resolved | Load that folder's pins for the resolved branch |
-| Branch changed | Set `activeBranch`; emit bulk change; persist on the normal flush schedule |
-| Branch resolves to a name with no bucket | Do not create a bucket until the first pin; an empty profile is not written |
+| Folder first resolved | `setActiveBranch` swaps to the resolved branch; open documents are reconciled |
+| Branch changed | Set `activeBranch`; emit `bulk`; persist on the normal flush schedule |
+| Branch resolves to a name with no bucket | Do not create a bucket until the first pin; an empty profile is not written into storage, although `setActiveBranch` reads the bucket as an empty array |
 | Folder removed from workspace | Dispose watcher; retain the bucket ([data model §6](data-model.md#6-folder-lifecycle)) |
 | Resolution fails transiently | No change event; nothing is written |
 

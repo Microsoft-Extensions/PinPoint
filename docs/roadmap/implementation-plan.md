@@ -5,17 +5,18 @@ proves it works, and when a phase is finished.
 **Audience:** Contributor.
 **Source of truth:** this document for sequencing and status; the linked specification for every
 behavior.
-**Status:** Phase 1 **Done**; Phases 2, 3 and 4 **Code-complete (gate open)**; release
-**Not started**. The Phase 1 engine (`PinManager`, persistence, `LineTracker`, `ConfigStore`,
-`togglePin`/`jumpTo`) exists and its tests run. Phase 2 has its bundled artwork, decoration controller,
-active-line hint, render scheduler, CodeLens provider, live settings, theme guard and render
-instrumentation. Phase 3 has the `pinpointExplorer` view, `PinTreeDataProvider`, tree commands, badge,
-branch description, welcome states and `TV-01`–`TV-09`. Phase 4 has the `GitBranchResolver`
-(`.git/HEAD` through `workspace.fs`, worktrees/submodules, detached HEAD, debounced watchers with
-focus/staleness fallbacks), branch switching, the `git checkout` switch-window rule, rename/delete
-resilience, multi-root folder handling, and `BR-01`–`BR-10` plus `FS-01`–`FS-02`. Remaining gate items
-are the manual themed-window check, the strict 200-pin measurement, the phase demos, and the three-OS
-CI run.
+**Status:** Phase 1 **Done** (tasks; its window/CI gate items are still open); Phases 2, 3 and 4
+**Code-complete (gate open)**; release **Not started**. The Phase 1 engine (`PinManager`,
+persistence, `LineTracker`, `ConfigStore`, `togglePin`/`jumpTo`) exists and its tests run. Phase 2 has
+its bundled artwork, decoration controller, active-line hint, render scheduler, CodeLens provider,
+live settings, theme guard and render instrumentation. Phase 3 has the `pinpointExplorer` view,
+`PinTreeDataProvider`, tree commands, badge, branch description, welcome states and `TV-01`–`TV-09`.
+Phase 4 has the `GitBranchResolver` (`.git/HEAD` through `workspace.fs`, worktrees/submodules,
+detached HEAD, debounced watchers with focus/staleness fallbacks), branch switching, the
+`git checkout` switch-window rule, rename/delete resilience, multi-root folder handling, and
+`BR-01`–`BR-10` plus `FS-01`–`FS-02`. The suite currently runs 152 test cases across 19 files.
+Remaining gate items are the manual themed-window check, the strict 200-pin measurement, the phase
+demos, and the three-OS CI run.
 
 The plan for writing the documentation is separate:
 [documentation suite plan](../PinPoint%20Documentation%20Suite%20Plan.md).
@@ -68,9 +69,9 @@ demo scripts for executing it are in the
 - Killing the extension host mid-edit loses at most 500 ms of pin state.
 - A reload restores every pin at the position the user last saw.
 
-**Gate status:** `npm run lint`, `npm run compile`, `npm test` (66 tests, all `LT-*` included) and
-`node scripts/check-docs.mjs` pass, and `npm ls --omit=dev` is empty. The 500 ms kill test, the reload
-check and the three-OS CI run are manual/CI steps and are not yet recorded here.
+**Gate status:** `npm run lint`, `npm run compile`, `npm test` (the whole suite, now 152 tests, all
+`LT-*` included) and `node scripts/check-docs.mjs` pass, and `npm ls --omit=dev` is empty. The 500 ms
+kill test, the reload check and the three-OS CI run are manual/CI steps and are not yet recorded here.
 
 ---
 
@@ -95,7 +96,7 @@ check and the three-OS CI run are manual/CI steps and are not yet recorded here.
 - Rapid typing produces no visible flicker and no lens row jumping.
 - Every decoration survives a theme switch without unreadable contrast.
 
-**Gate status:** `npm run lint`, `npm run compile`, `npm test` (96 tests, including UI-01–UI-06,
+**Gate status:** `npm run lint`, `npm run compile`, `npm test` (whole suite, including UI-01–UI-06,
 UI-08 and UI-09) and `node scripts/check-docs.mjs` pass. Open: UI-07 real-window theme pass, the
 strict 200-pin p95 measurement on reference hardware, the phase demo and the three-OS CI run.
 
@@ -123,9 +124,9 @@ strict 200-pin p95 measurement on reference hardware, the phase demo and the thr
 - Typing does not collapse the tree or reset expansion state.
 - Tooltips escape user notes.
 
-**Gate status:** `npm run lint`, `npm run compile`, `npm test` (109 tests, including TV-01–TV-09) and
-`node scripts/check-docs.mjs` pass. Open: the phase demo (closed-file remove, note round-trip, escaped
-tooltip), a real-window expansion/selection check, and the three-OS CI run.
+**Gate status:** `npm run lint`, `npm run compile`, `npm test` (whole suite, including TV-01–TV-09)
+and `node scripts/check-docs.mjs` pass. Open: the phase demo (closed-file remove, note round-trip,
+escaped tooltip), a real-window expansion/selection check, and the three-OS CI run.
 
 ---
 
@@ -151,7 +152,7 @@ not corrupt pins.
 - Renaming a file keeps its pins; deleting one keeps the record.
 - A non-Git folder and a Git folder coexist in one window without interference.
 
-**Gate status:** `npm run lint`, `npm run compile`, `npm test` (150 tests, including `BR-01`–`BR-10`
+**Gate status:** `npm run lint`, `npm run compile`, `npm test` (whole suite, including `BR-01`–`BR-10`
 and `FS-01`–`FS-02`) and `node scripts/check-docs.mjs` pass. Open: the phase demo, the three-OS CI run,
 one remote-target run, and P4-08 (verifying the known-limitations rows against a packaged build).
 

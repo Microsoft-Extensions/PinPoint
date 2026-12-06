@@ -1,13 +1,13 @@
 # Extension Contributions
 
-**Purpose:** The expected `package.json` surface: identity, activation, commands, menus, views, and
-capabilities. This is what the manifest must contain when the extension is scaffolded.
+**Purpose:** The `package.json` surface: identity, activation, commands, menus, views, and
+capabilities, as contributed.
 **Audience:** Contributor.
 **Source of truth:** this document for the manifest shape; [settings](settings.md#6-manifest-block) for
 the `contributes.configuration` object, which is deliberately **not duplicated here**.
 **Status:** implemented — the manifest, all six commands, the `togglePin` keybinding, the
-`pinpointExplorer` view with its activity-bar container and welcome states, and the tree menus exist.
-`publisher` is still the placeholder `OWNER` until release.
+`pinpointExplorer` view with its activity-bar container and three welcome states, and the tree menus
+exist. `publisher` is still the placeholder `OWNER` until release.
 
 Why this document exists separately from the code: the manifest is the extension's public contract.
 Marketplace visibility, activation cost, and menu behavior are all decided here, and a wrong `when`
@@ -210,10 +210,19 @@ The README documents the same binding. If it changes here, it changes there.
 "viewsWelcome": [
   {
     "view": "pinpointExplorer",
+    "when": "!pinpoint.readOnly && !pinpoint.hasPins && workspaceFolderCount != 0",
     "contents": "No pins in this branch yet.\nPut the cursor on a line and run **PinPoint: Toggle Pin**.\n[Pin the current line](command:pinpoint.togglePin)"
   }
 ]
 ```
+
+The manifest contributes three welcome states, all on `pinpointExplorer`:
+
+| `when` | Contents |
+| :--- | :--- |
+| `workspaceFolderCount == 0` | Explains that a folder must be open, because pins are stored per workspace folder |
+| `pinpoint.readOnly` | Explains the newer-schema read-only state and that existing pins are still listed |
+| `!pinpoint.readOnly && !pinpoint.hasPins && workspaceFolderCount != 0` | The empty-profile state with the command link |
 
 | Rule | Reason |
 | :--- | :--- |
@@ -245,7 +254,7 @@ where the feature works with one documented degradation.
 | `vscode:prepublish` | `npm run compile` | `vsce` runs this before packaging |
 | `compile` | `tsc -p ./` | Type-check and emit to `out/` |
 | `watch` | `tsc -watch -p ./` | Development loop |
-| `lint` | `eslint src --ext ts` | Lint |
+| `lint` | `eslint src` | Lint (`eslint.config.mjs`) |
 | `test` | `node ./out/test/runTest.js` | `@vscode/test-electron` harness |
 | `package` | `vsce package` | Produce a `.vsix` |
 
@@ -256,7 +265,7 @@ Dev dependencies, all pinned by major and none shipped at runtime:
 | `typescript` | Compilation; `strict` is required |
 | `@types/vscode` | Must match `engines.vscode`; a mismatch is the most common build break |
 | `@types/node` | Node APIs used by the extension host |
-| `eslint`, `@typescript-eslint/*` | Lint |
+| `eslint`, `@eslint/js`, `typescript-eslint` | Lint (`eslint.config.mjs` flat config) |
 | `@vscode/test-electron` | Integration test harness |
 | `@vscode/vsce` | Packaging |
 | `mocha`, `@types/mocha` | Test runner inside the harness |
@@ -273,20 +282,25 @@ users and are not part of the extension host's module graph.
 | :--- | :--- |
 | `src/extension.ts` | `activate`, `deactivate`, wiring only |
 | `src/pinManager.ts` | Registry, persistence, events |
-| `src/lineTracker.ts` | Change handling and pure mapping functions |
+| `src/lineTracker.ts` | Change handling, mapping, reconciliation, `reconcileDocument` |
+| `src/uriUtils.ts` | URI containment and rename remapping |
+| `src/fileSystemWatch.ts` | Rename/delete/restore handling |
 | `src/decorationController.ts` | Decoration types and rendering |
+| `src/renderScheduler.ts` | Decoration, tree and CodeLens lanes |
+| `src/renderMetrics.ts` | Render sampling and p95 logging |
 | `src/pinCodeLensProvider.ts` | CodeLens provider |
 | `src/pinTreeDataProvider.ts` | Tree provider |
 | `src/gitBranchResolver.ts` | Branch resolution and watching |
 | `src/commands/index.ts` | Command registration |
 | `src/config.ts` | Typed settings reader and clamping |
 | `src/log.ts` | Output channel and `guard()` |
-| `src/test/` | Integration tests and fixtures |
+| `src/test/unit/` | Pure tests with no host dependency |
+| `src/test/suite/` | Integration tests |
 | `media/` | SVGs; see [visual layer §3](../architecture/visual-layer.md#3-gutter-assets) |
 | `out/` | Compiled output; never edited, never committed |
 
-`.vscodeignore` must exclude `src/`, `out/test/`, `docs/`, `.github/`, `tsconfig.json`, and the
-lockfile's dev-only content. Packaging details belong to [release](../development/release.md).
+`.vscodeignore` must exclude `src/`, `out/test/`, `docs/`, `scripts/`, `.github/`, `tsconfig.json`, and
+the lockfile's dev-only content. Packaging details belong to [release](../development/release.md).
 
 ---
 

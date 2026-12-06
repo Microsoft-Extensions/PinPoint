@@ -3,7 +3,7 @@
 **Purpose:** Define the `Pin` entity, the persisted storage document, the rules that keep stored pins
 valid, and what happens when the schema changes or the storage budget is exceeded.
 **Audience:** Contributor.
-**Source of truth:** this document for the contract; `src/pinManager.ts` once it exists.
+**Source of truth:** this document for the contract; `src/pinManager.ts` for the implementation.
 **Status:** implemented - `src/pinManager.ts` is the source of truth. Persistence, validation,
 migration and the storage budget are covered by `src/test/suite/persistence.test.ts`.
 
@@ -269,10 +269,10 @@ documented as a limitation rather than defended against with a conflict protocol
 
 | Event | Handling |
 | :--- | :--- |
-| Folder added to the workspace | Nothing is created until the first pin; the folder is resolved lazily by `GitBranchResolver`. |
-| Folder removed from the workspace | Its bucket is **retained and hidden**. Removing a folder from a workspace is often temporary, and silently deleting pins for it would be unrecoverable. |
-| Folder re-added | The existing bucket is reused; if the branch changed while it was absent, the new branch starts empty and the old profile remains. |
-| Workspace folder renamed on disk | The folder URI changes, so the old bucket becomes unreachable. Retained, not merged. Recovering it would require a user-facing "import profile" command, which is out of scope for v1. |
+| Folder added to the workspace | `PinManager.setFolders` adds it under `default` with an empty bucket; the branch is resolved immediately and adopted when it arrives. Nothing is written until the first pin. |
+| Folder removed from the workspace | Its bucket is **retained and hidden** (`PinManager.retained`). Removing a folder from a workspace is often temporary, and silently deleting pins for it would be unrecoverable. |
+| Folder re-added | The existing bucket is restored from the retained set; if the branch changed while it was absent, the new branch starts empty and the old profile remains. |
+| Workspace folder renamed on disk | When the rename arrives as a `FileRenameEvent`, `applyRenames` re-keys the folder bucket and rewrites every pin beneath it, so its pins stay reachable (P4-05). A folder moved outside VS Code is indistinguishable from a removal, so its bucket is retained under the old URI. |
 
 Pruning retained buckets is an open sub-question in
 [ADR-0006](../decisions/0006-branch-keying-in-multi-root.md#unresolved-sub-questions).
@@ -297,8 +297,16 @@ different version. Validation runs once, in memory, before `PinManager` exposes 
 | Duplicate `id` within the document | Keep the first, drop the rest, log the count. |
 | `pin.branch` differs from its bucket key | Overwrite from the bucket key; the key is authoritative (§1.2). |
 
-Every repair is counted and logged as a single summary line on activation, so a user reporting "my
-pins look wrong" can be asked to check the `PinPoint` output channel rather than guessing.
+Every repair is counted, and a single summary line (`pin state loaded with N repair(s)`) is logged on
+activation, so a user reporting "my pins look wrong" can be asked to check the `PinPoint` output
+channel rather than guessing. Individual repairs are logged as they happen.
+
+Two details the implementation pins down that a table cannot:
+
+- A bucket for the folder's `activeBranch` is created if it was missing, so the active bucket is never
+  `undefined`.
+- `relativePath` is a display cache: it is recomputed for every loaded pin from its `uri` and the
+  current folder set, rather than trusted from storage.
 
 ---
 

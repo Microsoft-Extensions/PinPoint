@@ -4,8 +4,8 @@
 clean checkout.
 **Audience:** Contributor.
 **Source of truth:** this document; `.vscode/launch.json` and `package.json`.
-**Status:** implemented for the scaffold and the Phase 1 engine. The commands below match the
-repository; nothing beyond the core engine is built yet.
+**Status:** implemented for the scaffold, core engine, visual layer, sidebar and branch layer. The
+commands and scripts below match the repository; the only work left is the release phase.
 
 ---
 
@@ -14,7 +14,7 @@ repository; nothing beyond the core engine is built yet.
 | Requirement | Version | Why |
 | :--- | :--- | :--- |
 | VS Code | **1.85 or newer** | `workspace.fs`, `Uri.joinPath`, `TreeItem.accessibilityInformation` |
-| Node.js | **20 LTS** | Build tooling only. The extension host runs VS Code's own Node, not yours |
+| Node.js | **20 LTS or newer** | Build tooling only. The extension host runs VS Code's own Node, not yours. CI builds on Node 22 |
 | npm | Bundled with Node | Dependency installation |
 | Git | Any recent | Needed to test branch profiles; PinPoint itself never runs `git` |
 | OS | Windows, macOS, or Linux | All three are supported and tested |
@@ -40,8 +40,8 @@ workspace state, not in your normal VS Code profile.
 
 ### 2.1 Create a scratch workspace
 
-Do not test against this repository. The repository is a documentation tree with no `.git` in some
-checkouts, and editing it while testing confuses both Git and the extension.
+Do not test against this repository. The repository is a documentation and source tree, and editing it
+while testing confuses both Git and the extension.
 
 ```bash
 mkdir ~/pinpoint-scratch && cd ~/pinpoint-scratch
@@ -108,7 +108,7 @@ restart it (Ctrl+R in the host window), picking up the new `out/` files.
       "request": "launch",
       "args": [
         "--extensionDevelopmentPath=${workspaceFolder}",
-        "${env:HOME}/pinpoint-scratch"
+        "${userHome}/pinpoint-scratch"
       ],
       "outFiles": ["${workspaceFolder}/out/**/*.js"],
       "preLaunchTask": "${defaultBuildTask}"
@@ -118,7 +118,8 @@ restart it (Ctrl+R in the host window), picking up the new `out/` files.
 ```
 
 The second configuration opens the scratch folder directly, which removes the "open a folder" step
-from every debug cycle. On Windows, replace `${env:HOME}` with `${env:USERPROFILE}`.
+from every debug cycle. `${userHome}` resolves on all three platforms; substitute an explicit path if
+your VS Code version predates it.
 
 `.vscode/tasks.json` must define a default build task so `preLaunchTask` resolves:
 
@@ -147,8 +148,9 @@ compile instead of racing it.
 
 | Break in | Works? | Notes |
 | :--- | :--- | :--- |
-| `src/lineTracker.ts` | Yes | Fires on every edit; use conditional breakpoints keyed on `document.uri.fsPath` |
+| `src/lineTracker.ts` | Yes | Fires on every edit; use conditional breakpoints keyed on `document.uri.toString()` |
 | `src/pinManager.ts` | Yes | Good for persistence and event ordering |
+| `src/renderScheduler.ts` | Yes | Shows which lane a redraw was coalesced into |
 | Decoration providers | Yes | Break inside `render`, not inside the `setDecorations` call |
 | `deactivate()` | Only if you close the host window | Reloading does not call `deactivate` in all cases |
 

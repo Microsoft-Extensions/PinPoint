@@ -87,6 +87,6 @@ inherently local. Contradicts the non-goals.
 
 If pin export becomes a requirement (it is listed as not implemented in
 [known limitations](../guides/known-limitations.md#7-not-implemented)), the natural design is a command
-that serializes `pinpoint.state` — not a change to where it lives.
+that serializes the `pinpoint.state` key — not a change to where it lives.
 
 Migration to another store would be a major schema event and is out of scope for 1.0.

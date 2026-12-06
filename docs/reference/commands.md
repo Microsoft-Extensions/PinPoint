@@ -18,19 +18,24 @@ user keybindings; a rename is a breaking change requiring a `CHANGELOG` entry.
 | ID | Title | Keybinding | Arguments | Visible in palette |
 | :--- | :--- | :--- | :--- | :--- |
 | `pinpoint.togglePin` | PinPoint: Toggle Pin | `Ctrl+Alt+P` / `Cmd+Alt+P` | optional `[uri, line]` | Yes |
-| `pinpoint.jumpTo` | PinPoint: Jump to Pin | — | optional `[pinId]` | Yes |
-| `pinpoint.setNote` | PinPoint: Set Note | — | optional `[pinId]` | Yes |
-| `pinpoint.removePin` | PinPoint: Remove Pin | — | required `[pinId]` | **No** (hidden) |
-| `pinpoint.revealFile` | PinPoint: Reveal File | — | required `[uri]` | **No** (hidden) |
+| `pinpoint.jumpTo` | PinPoint: Jump to Pin | — | optional `[pinId]` or a pin tree node | Yes |
+| `pinpoint.setNote` | PinPoint: Set Note | — | optional `[pinId]` or a pin tree node | Yes |
+| `pinpoint.removePin` | PinPoint: Remove Pin | — | required `[pinId]` or a pin tree node | **No** (hidden) |
+| `pinpoint.revealFile` | PinPoint: Reveal File | — | required `[uri]` or a file/pin tree node | **No** (hidden) |
 | `pinpoint.refresh` | PinPoint: Refresh Pins | — | none | Yes |
+
+Tree menus pass the node object; the palette and tests pass a plain string. `pinIdFrom` and `uriFrom`
+accept either, so `pinpoint.jumpTo`, `pinpoint.setNote` and `pinpoint.removePin` work unchanged from a
+menu, a CodeLens-style link, or a test.
 
 `removePin` and `revealFile` are hidden from the command palette because they require an argument
 that only a tree item supplies. Invoking them from the palette would either fail or need a picker
 that duplicates `jumpTo`. Hidden via a `commandPalette` menu entry with `when: false`
 ([contributions](contributions.md)).
 
-All commands return `Promise<void>`. None of them throws: every failure is a notification plus an
-output-channel line.
+All commands return `Promise<void>`. None of them throws: every failure is either a notification from
+the catalogue in §9 or an output-channel line, and the registration wrapper catches anything that
+escapes.
 
 ---
 
@@ -44,9 +49,10 @@ pinpoint.togglePin(uri?: string, line?: number)
 
 | Aspect | Contract |
 | :--- | :--- |
-| No arguments | Uses `window.activeTextEditor`; fails silently if there is none |
+| No arguments | Uses `window.activeTextEditor`; returns silently if there is none |
 | With arguments | `uri` is a `Uri.toString()` value; `line` is 0-indexed. Used by the CodeLens and the gutter hover |
-| Target resolution | `uri` must resolve to an open or openable document inside a workspace folder; `line` must be an integer `>= 0` |
+| Target resolution | `uri` is resolved to an open document, or opened through `workspace.openTextDocument`. The workspace-folder check happens in `PinManager.createPin` |
+| Branch freshness | Before creating a pin, the folder's branch is re-resolved if the cache is stale (`ensureFresh`), so a pin created just after an external `git checkout` lands in the correct profile |
 | Existing pin at `(uri, line)`, any status | **Removes it.** Toggling never stacks a second pin on an occupied line |
 | No pin at `(uri, line)` | Creates an `active` pin, capturing `textPreview` from the line |
 | Cursor on a pinned line, no args | Removes that pin |
@@ -59,12 +65,18 @@ clicked, so they win over the current selection.
 
 | Condition | Result |
 | :--- | :--- |
+| Argument pair is malformed (non-string `uri`, or a `line` that is not an integer `>= 0`) | Error logged; no change; no notification (the arguments came from PinPoint) |
+| Document is `untitled:` | Warning: `PinPoint cannot pin an unsaved file. Save it first.` |
+| `line` is not a valid integer, or `>= document.lineCount` | Error logged; no change; no notification (the arguments came from PinPoint) |
 | Read-only mode (state written by a newer major, [data-model §4](../architecture/data-model.md#4-migrations)) | Warning: `PinPoint is read-only because its stored data was written by a newer version.` No change |
 | Storage budget exceeded and the action would **create** a pin ([data-model §5](../architecture/data-model.md#5-storage-budget)) | Error naming the current size. No change. **Removal is still allowed** |
-| Document is `untitled:` | Warning: `PinPoint cannot pin an unsaved file. Save it first.` |
 | File is outside every workspace folder | Warning: `PinPoint can only pin files inside the current workspace.` |
-| `line` is not a valid integer, or `>= document.lineCount` | Error logged; no change; no notification (the arguments came from PinPoint) |
-| Storage write fails | Error with the underlying message; in-memory change is rolled back |
+| Storage write fails later (flush) | Error logged to the `PinPoint` channel; the in-memory pin stays and the document is left dirty, so the next mutation retries. Nothing is rolled back |
+
+The order is deliberate: the document and line are validated before read-only so the message names the
+real problem, and read-only is checked before the branch refresh so a read-only session does no work.
+The workspace-folder check runs last, inside `PinManager.createPin`, because only the registry knows
+the folder set.
 
 ### 2.2 Effects
 
@@ -196,13 +208,14 @@ event was missed ([branch isolation §4](../architecture/branch-isolation.md#4-w
 
 Re-resolution runs through `GitBranchResolver.resolveAll`; any folder whose branch changed receives a
 `bulk` event, and every open document is reconciled against its live text so pins return to a real
-status after a missed checkout. It is a support command, not part of normal use, and is placed in the
-view's title bar only.
+status after a missed checkout. It is a support command, not part of normal use. It is contributed in
+the view's title bar and remains available from the command palette.
 
 | Condition | Result |
 | :--- | :--- |
 | Read-only mode | Allowed; nothing is written |
 | No workspace folder | Tree shows the welcome state |
+| A folder's branch changed | `bulk` event for that folder; open documents are reconciled |
 
 ---
 
@@ -225,17 +238,29 @@ Every user-visible message, with its exact text. Inserting a value is shown as `
 | Kind | Text | Triggered by |
 | :--- | :--- | :--- |
 | Warning | `PinPoint is read-only because its stored data was written by a newer version.` | Any mutation in read-only mode |
-| Error | `PinPoint could not save: <reason>.` | Flush failure |
 | Warning | `PinPoint cannot pin an unsaved file. Save it first.` | `togglePin` on `untitled:` |
 | Warning | `PinPoint can only pin files inside the current workspace.` | `togglePin` outside folders |
-| Error | `PinPoint storage is <size> (limit 512 KiB). Remove unused pins to continue.` | Creation over budget |
-| Warning | `PinPoint storage is <size>. Consider removing unused pins.` | Once per session over 128 KiB |
+| Error | `PinPoint storage is <size> (limit 512 KiB). Remove unused pins to continue.` | Creation over budget, or a note edit over budget |
 | Error | `PinPoint: <path> no longer exists.` | `jumpTo` / `revealFile` on a missing file |
-| Info | `No pins in <branch>.` | `jumpTo` with an empty profile |
+| Error | `PinPoint could not open <path>: <reason>` | The file exists but could not be opened (permissions, scheme) |
+| Info | `No pins in <branch>.` | `jumpTo` with an empty profile; `<branch>` is the comma-joined set of active branches, or `default` |
 | Info | `No pin on this line.` | `setNote` with no pin on the cursor line |
 | Error | `That pin no longer exists.` | `jumpTo` with a stale id |
+| Input validation | `A note is limited to 2000 characters.` | `setNote` input box, over the limit |
+| Input validation | `PinPoint storage is full. Remove unused pins to add a note.` | `setNote` input box, non-empty note over budget |
 
 Notifications are never used for a successful action. A pin appearing in the gutter is the feedback.
+
+The following are **output-channel only**, never notifications, because they would nag on every edit:
+
+| Level | Text | Triggered by |
+| :--- | :--- | :--- |
+| `warn` | `pin storage is <bytes> bytes; delete unused pins to keep it small` | Once per session when the document passes 128 KiB |
+| `error` | `could not persist pins: <reason>` | A failed flush; the document stays dirty and the next mutation retries |
+| `warn` | `stored pin state was written by a newer version; PinPoint is read-only` | Startup in read-only mode |
+| `error` | `stored pin state is corrupt; quarantined under "<key>"` | Startup with an undecodable document |
+| `warn` | `setting pinpoint.<key>: <problem>` | A setting value that needed defaulting, clamping or rounding |
+| `warn` | `decoration render p95 <ms> ms over the last <n> renders` | The render budget is exceeded for a full sample window |
 
 ---
 
@@ -244,9 +269,9 @@ Notifications are never used for a successful action. A pin appearing in the gut
 | ID | Invariant |
 | :--- | :--- |
 | C1 | No command mutates state when `pinpoint.readOnly` is true. |
-| C2 | No command throws; all failures are caught by `guard()` and reported. |
+| C2 | No command throws; the registration wrapper catches anything that escapes and logs it. |
 | C3 | `togglePin` never leaves two pins on one `(uri, line)` regardless of status. |
-| C4 | Every command that takes a `uri` validates it belongs to a workspace folder. |
+| C4 | Every command that takes a `uri` ends up with a pin that belongs to a workspace folder: the command resolves the document, and `PinManager.createPin` refuses a URI outside every folder. |
 | C5 | Commands never write to storage synchronously; persistence is the scheduler's job. |
 | C6 | A note is at most 2000 characters; an empty value removes it and keeps the pin. |
 
