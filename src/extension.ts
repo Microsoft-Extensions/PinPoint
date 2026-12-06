@@ -1,9 +1,14 @@
 import * as vscode from 'vscode';
 import { registerCommands } from './commands';
 import { ConfigStore, type Config } from './config';
+import { DecorationController } from './decorationController';
 import { LineTracker } from './lineTracker';
 import { createLogger, guard } from './log';
+import { PinCodeLensProvider } from './pinCodeLensProvider';
 import { PinManager } from './pinManager';
+import { RenderScheduler } from './renderScheduler';
+
+let runtime: { scheduler: RenderScheduler } | undefined;
 
 export interface PinPointApi {
   /** Snapshot of the current typed settings. */
@@ -34,6 +39,17 @@ export function activate(context: vscode.ExtensionContext): PinPointApi {
 
   const folders = vscode.workspace.workspaceFolders ?? [];
   const pinManager = new PinManager({ storage: context.workspaceState, folders, logger });
+  const scheduler = new RenderScheduler({ config: config.value, logger });
+  const decorations = new DecorationController({
+    context,
+    pinManager,
+    config: config.value,
+    scheduler,
+    logger,
+  });
+  const codeLens = new PinCodeLensProvider({ pinManager, config: config.value });
+  runtime = { scheduler };
+
   context.subscriptions.push(
     pinManager,
     new LineTracker({
@@ -42,6 +58,38 @@ export function activate(context: vscode.ExtensionContext): PinPointApi {
       logger,
       radiusFor: (uri) => config.searchRadiusFor(vscode.Uri.parse(uri, true)),
     }),
+    scheduler,
+    decorations,
+    codeLens,
+    vscode.languages.registerCodeLensProvider('*', codeLens),
+    vscode.window.onDidChangeTextEditorSelection(
+      guard('codeLens.selection', logger, () =>
+        scheduler.scheduleCodeLens(() => codeLens.refresh()),
+      ),
+    ),
+    vscode.window.onDidChangeActiveTextEditor(
+      guard('codeLens.activeEditor', logger, () =>
+        scheduler.scheduleCodeLens(() => codeLens.refresh(true)),
+      ),
+    ),
+    pinManager.onDidChangePins(
+      guard('codeLens.pins', logger, () =>
+        scheduler.scheduleCodeLens(() => codeLens.refresh()),
+      ),
+    ),
+    config.onDidChange(
+      guard('config.decorations', logger, (keys) => {
+        const changed = keys as readonly (keyof Config)[];
+        if (changed.includes('decorationStyle')) {
+          decorations.recreateTypes();
+        } else {
+          decorations.refreshAll();
+        }
+        if (changed.includes('showCodeLens')) {
+          scheduler.scheduleCodeLens(() => codeLens.refresh(true));
+        }
+      }),
+    ),
     vscode.window.onDidChangeWindowState(
       guard('windowState', logger, (state) => {
         if (!(state as vscode.WindowState).focused) {
@@ -61,5 +109,8 @@ export function activate(context: vscode.ExtensionContext): PinPointApi {
 }
 
 export function deactivate(): void {
-  // Disposables are released by VS Code through context.subscriptions.
+  // Run anything still pending while the drawing path is still valid; VS Code then
+  // disposes the context subscriptions.
+  runtime?.scheduler.flushNow();
+  runtime = undefined;
 }
