@@ -33,14 +33,107 @@
         "command": "pinpoint.jumpTo",
         "title": "Jump to Pin",
         "category": "PinPoint"
+      },
+      {
+        "command": "pinpoint.setNote",
+        "title": "Set Note",
+        "category": "PinPoint",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "pinpoint.removePin",
+        "title": "Remove Pin",
+        "category": "PinPoint",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "pinpoint.revealFile",
+        "title": "Reveal File",
+        "category": "PinPoint"
+      },
+      {
+        "command": "pinpoint.refresh",
+        "title": "Refresh Pins",
+        "category": "PinPoint",
+        "icon": "$(refresh)"
       }
     ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "pinpoint.refresh",
+          "when": "view == pinpointExplorer",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "pinpoint.removePin",
+          "when": "view == pinpointExplorer && viewItem =~ /^pinpoint\\.pin\\./",
+          "group": "inline"
+        },
+        {
+          "command": "pinpoint.setNote",
+          "when": "view == pinpointExplorer && viewItem =~ /^pinpoint\\.pin\\./",
+          "group": "inline"
+        },
+        {
+          "command": "pinpoint.revealFile",
+          "when": "view == pinpointExplorer && viewItem =~ /^pinpoint\\.file/",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "pinpoint.removePin",
+          "when": "false"
+        },
+        {
+          "command": "pinpoint.revealFile",
+          "when": "false"
+        }
+      ]
+    },
     "keybindings": [
       {
         "command": "pinpoint.togglePin",
         "key": "ctrl+alt+p",
         "mac": "cmd+alt+p",
         "when": "editorTextFocus"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "pinpoint",
+          "title": "PinPoint",
+          "icon": "media/activity-pin.svg"
+        }
+      ]
+    },
+    "views": {
+      "pinpoint": [
+        {
+          "id": "pinpointExplorer",
+          "name": "Pins"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "pinpointExplorer",
+        "when": "workspaceFolderCount == 0",
+        "contents": "Open a folder to use PinPoint.\nPins are stored per workspace folder."
+      },
+      {
+        "view": "pinpointExplorer",
+        "when": "pinpoint.readOnly",
+        "contents": "PinPoint is read-only because its stored data was written by a newer version.\nExisting pins are listed above; changes are disabled until a version that understands the data is installed."
+      },
+      {
+        "view": "pinpointExplorer",
+        "when": "!pinpoint.readOnly && !pinpoint.hasPins && workspaceFolderCount != 0",
+        "contents": "No pins in this branch yet.\nPut the cursor on a line and run **PinPoint: Toggle Pin**.\n[Pin the current line](command:pinpoint.togglePin)"
       }
     ],
     "configuration": {

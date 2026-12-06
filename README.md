@@ -4,9 +4,9 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Status: pre-release.** PinPoint is not published to the Marketplace yet and the extension source
-> does not exist. This README describes the intended behavior; anything not yet built is marked
-> *planned*. See the [implementation roadmap](docs/roadmap/implementation-plan.md).
+> **Status: pre-release.** PinPoint is not published to the Marketplace yet. The core engine, visual
+> layer and sidebar are implemented and tested; branch resolution and packaging remain. See the
+> [implementation roadmap](docs/roadmap/implementation-plan.md).
 
 PinPoint is a zero-dependency VS Code extension for marking lines you need to come back to —
 a TODO you are not done with, a function you are reviewing, a config value you keep re-finding.
@@ -28,14 +28,14 @@ Unlike a plain bookmark, a PinPoint pin **follows its line** as code moves, and 
 
 | Feature | Status |
 | :--- | :--- |
-| Pin / unpin any line, with keyboard, command palette, CodeLens, or sidebar | planned |
-| Pins follow insertions, deletions, formatting, and cut/paste | planned |
-| Per-Git-branch pin profiles, with a `default` profile for non-Git folders | planned |
-| Gutter pin icons, subtle line highlight, end-of-line note decoration | planned |
-| Clickable “Pin line” CodeLens on the active line | planned |
-| Sidebar explorer grouped by file, with `active` / `orphaned` / `missing-file` status | planned |
-| Jump to a pin, revealing it centered in the editor | planned |
-| Notes and tags on pins | planned (tags currently reserved) |
+| Pin / unpin any line, with keyboard, command palette, CodeLens, or gutter hover | implemented |
+| Pins follow insertions, deletions, formatting, and cut/paste | implemented |
+| Per-Git-branch pin profiles, with a `default` profile for non-Git folders | planned (Phase 4) |
+| Gutter pin icons, subtle line highlight, end-of-line note decoration | implemented |
+| Clickable “Pin line” CodeLens on the active line | implemented |
+| Sidebar explorer grouped by file, with `active` / `orphaned` / `missing-file` status | implemented |
+| Jump to a pin, revealing it centered in the editor | implemented |
+| Notes on pins | implemented (tags are reserved) |
 
 ## Install
 
@@ -62,6 +62,10 @@ code --install-extension pinpoint-<version>.vsix
 | :--- | :--- | :--- | :--- |
 | PinPoint: Toggle Pin | `pinpoint.togglePin` | `Ctrl+Alt+P` / `Cmd+Alt+P` | Pins the line under the cursor, or removes the pin already on it |
 | PinPoint: Jump to Pin | `pinpoint.jumpTo` | — | Opens the file and scrolls the selected pin to the center of the editor |
+| PinPoint: Set Note | `pinpoint.setNote` | — | Adds, edits, or clears a note; targets the cursor line when invoked without an argument |
+| PinPoint: Remove Pin | `pinpoint.removePin` | — | Removes a pin by id, including from a closed file (tree menu only) |
+| PinPoint: Reveal File | `pinpoint.revealFile` | — | Opens a pin's file without jumping (tree menu only) |
+| PinPoint: Refresh Pins | `pinpoint.refresh` | — | Rebuilds the view and decorations |
 
 Full reference: [`docs/reference/commands.md`](docs/reference/commands.md).
 
@@ -118,8 +122,8 @@ Minimum VS Code version: **1.85** (planned; recorded in `package.json` as `engin
 | Phase | Scope | Status |
 | :--- | :--- | :--- |
 | 1 | Core engine, line tracking, persistence | Done |
-| 2 | Visual layer, gutter hints, CodeLens | Not started |
-| 3 | Sidebar tree view, hover previews | Not started |
+| 2 | Visual layer, gutter hints, CodeLens | Code-complete (gate open) |
+| 3 | Sidebar tree view, hover previews, notes | Code-complete (gate open) |
 | 4 | Branch isolation and filesystem resilience | Not started |
 
 Full detail: [`docs/roadmap/implementation-plan.md`](docs/roadmap/implementation-plan.md).

@@ -1,6 +1,8 @@
 import * as vscode from 'vscode';
+import type { DecorationController } from '../decorationController';
 import { guard, type Logger } from '../log';
-import type { Pin, PinManager, Result } from '../pinManager';
+import { MAX_NOTE_LENGTH, type Pin, type PinManager, type Result } from '../pinManager';
+import type { PinTreeDataProvider, PinNode } from '../pinTreeDataProvider';
 
 export const READ_ONLY_MESSAGE =
   'PinPoint is read-only because its stored data was written by a newer version.';
@@ -8,10 +10,19 @@ export const UNTITLED_MESSAGE = 'PinPoint cannot pin an unsaved file. Save it fi
 export const OUTSIDE_WORKSPACE_MESSAGE = 'PinPoint can only pin files inside the current workspace.';
 export const STALE_PIN_MESSAGE = 'That pin no longer exists.';
 export const QUICK_PICK_PLACEHOLDER = 'Jump to a pin';
+export const NO_PIN_ON_LINE_MESSAGE = 'No pin on this line.';
+export const NOTE_PLACEHOLDER = 'Leave empty to remove the note';
+export const NOTE_TOO_LONG_MESSAGE = `A note is limited to ${String(MAX_NOTE_LENGTH)} characters.`;
 
 export interface CommandDeps {
   pinManager: PinManager;
   logger: Logger;
+  /** Optional so command tests can construct the module without a tree. */
+  tree?: PinTreeDataProvider;
+  /** Optional; used to select the jumped-to pin in the sidebar. */
+  treeView?: vscode.TreeView<PinNode>;
+  /** Optional so command tests can construct the module without decorations. */
+  decorations?: DecorationController;
 }
 
 export type ToggleArgs =
@@ -81,12 +92,14 @@ export function showNotification(notification: Notification): void {
   }
 }
 
+const pathCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
 /** All pins in the active profile, across every workspace folder, in tree order. */
 export function profilePins(pinManager: PinManager): Pin[] {
   const folders = vscode.workspace.workspaceFolders ?? [];
   return folders
     .flatMap((folder) => [...pinManager.pinsForFolder(folder.uri.toString())])
-    .sort((a, b) => a.relativePath.localeCompare(b.relativePath) || a.line - b.line);
+    .sort((a, b) => pathCollator.compare(a.relativePath, b.relativePath) || a.line - b.line);
 }
 
 export function activeBranches(pinManager: PinManager): string[] {
@@ -125,6 +138,10 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
   return [
     vscode.commands.registerCommand('pinpoint.togglePin', run('pinpoint.togglePin', (a, b) => togglePin(deps, a, b))),
     vscode.commands.registerCommand('pinpoint.jumpTo', run('pinpoint.jumpTo', (a) => jumpTo(deps, a))),
+    vscode.commands.registerCommand('pinpoint.setNote', run('pinpoint.setNote', (a) => setNote(deps, a))),
+    vscode.commands.registerCommand('pinpoint.removePin', run('pinpoint.removePin', (a) => removePin(deps, a))),
+    vscode.commands.registerCommand('pinpoint.revealFile', run('pinpoint.revealFile', (a) => revealFile(deps, a))),
+    vscode.commands.registerCommand('pinpoint.refresh', run('pinpoint.refresh', () => refresh(deps))),
     registerContextKeys(deps),
   ];
 }
@@ -253,6 +270,176 @@ export async function jumpTo(deps: CommandDeps, pinIdArg?: unknown): Promise<voi
   editor.selection = selection;
   const lineLength = document.lineAt(line).range.end.character;
   editor.revealRange(new vscode.Range(line, 0, line, lineLength), vscode.TextEditorRevealType.InCenter);
+
+  const node = deps.tree?.getNodeForPin(pin.id);
+  if (node && deps.treeView) {
+    try {
+      await deps.treeView.reveal(node, { select: true, focus: false, expand: true });
+    } catch (err) {
+      // Reveal is a convenience; the editor jump already succeeded.
+      logger.error(`jumpTo: could not reveal ${pin.relativePath} in the view`, err);
+    }
+  }
+}
+
+/** Finds the pin on the active editor's cursor line, if any (commands §4 cursor-line fallback). */
+export function pinOnCursorLine(pinManager: PinManager): Pin | undefined {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor) {
+    return undefined;
+  }
+  const uri = editor.document.uri.toString();
+  const line = editor.selection.active.line;
+  return pinManager.pinsForDocument(uri).find((pin) => pin.line === line);
+}
+
+/** Validates a note against the 2000-character limit (commands §4, C6). */
+export function validateNote(note: string): string | undefined {
+  return note.length > MAX_NOTE_LENGTH ? NOTE_TOO_LONG_MESSAGE : undefined;
+}
+
+/** Tree menus pass the node element, while the palette and tests pass a plain id. */
+export function pinIdFrom(arg: unknown): string | undefined {
+  if (typeof arg === 'string') {
+    return arg === '' ? undefined : arg;
+  }
+  if (arg !== null && typeof arg === 'object') {
+    const node = arg as { kind?: unknown; pinId?: unknown };
+    if (node.kind === 'pin' && typeof node.pinId === 'string' && node.pinId !== '') {
+      return node.pinId;
+    }
+  }
+  return undefined;
+}
+
+/** Tree file/reveal menus pass a node; the palette path has no argument. */
+export function uriFrom(arg: unknown): string | undefined {
+  if (typeof arg === 'string') {
+    return arg === '' ? undefined : arg;
+  }
+  if (arg !== null && typeof arg === 'object') {
+    const node = arg as { kind?: unknown; uri?: unknown; fileUri?: unknown };
+    if (node.kind === 'file' && typeof node.uri === 'string' && node.uri !== '') {
+      return node.uri;
+    }
+    if (node.kind === 'pin' && typeof node.fileUri === 'string' && node.fileUri !== '') {
+      return node.fileUri;
+    }
+  }
+  return undefined;
+}
+
+export async function setNote(deps: CommandDeps, pinIdArg?: unknown): Promise<void> {
+  const { pinManager, logger } = deps;
+  const pinId = pinIdFrom(pinIdArg);
+  let pin: Pin | undefined;
+  if (pinId !== undefined) {
+    pin = pinManager.findPin(pinId);
+    if (!pin) {
+      logger.error(`setNote: unknown pin id ${pinId}`);
+      return;
+    }
+  } else {
+    pin = pinOnCursorLine(pinManager);
+    if (!pin) {
+      showNotification({ severity: 'info', message: NO_PIN_ON_LINE_MESSAGE });
+      return;
+    }
+  }
+  if (pinManager.isReadOnly()) {
+    showNotification({ severity: 'warning', message: READ_ONLY_MESSAGE });
+    return;
+  }
+
+  const value = await vscode.window.showInputBox({
+    title: `Note for line ${pin.line + 1}`,
+    prompt: pin.textPreview,
+    value: pin.note ?? '',
+    placeHolder: NOTE_PLACEHOLDER,
+    validateInput: (text) => {
+      const problem = validateNote(text);
+      if (problem) {
+        return problem;
+      }
+      return pinManager.isOverBudget() && text !== ''
+        ? 'PinPoint storage is full. Remove unused pins to add a note.'
+        : undefined;
+    },
+  });
+  if (value === undefined) {
+    return;
+  }
+
+  const result = pinManager.setNote(pin.id, value);
+  if (!result.ok) {
+    const notification = refusalNotification(result.reason, pinManager.stateSizeBytes());
+    if (notification) {
+      showNotification(notification);
+    } else {
+      logger.error(`setNote: refused (${result.reason}) for ${pin.id}`);
+    }
+  }
+}
+
+export async function removePin(deps: CommandDeps, pinIdArg?: unknown): Promise<void> {
+  const { pinManager, logger } = deps;
+  const pinId = pinIdFrom(pinIdArg);
+  if (pinId === undefined) {
+    logger.error('removePin: missing pin id');
+    return;
+  }
+  const result = pinManager.removePin(pinId);
+  if (!result.ok) {
+    const notification = refusalNotification(result.reason, pinManager.stateSizeBytes());
+    if (notification) {
+      showNotification(notification);
+    } else {
+      logger.error(`removePin: refused (${result.reason}) for ${pinId}`);
+    }
+    return;
+  }
+  if (!result.value) {
+    logger.error(`removePin: unknown pin id ${pinId}`);
+  }
+}
+
+export async function revealFile(deps: CommandDeps, uriArg?: unknown): Promise<void> {
+  const { logger } = deps;
+  const uriValue = uriFrom(uriArg);
+  if (uriValue === undefined) {
+    logger.error('revealFile: missing uri');
+    return;
+  }
+  let uri: vscode.Uri;
+  try {
+    uri = vscode.Uri.parse(uriValue, true);
+  } catch (err) {
+    logger.error(`revealFile: invalid uri ${uriValue}`, err);
+    return;
+  }
+  const label = vscode.workspace.asRelativePath(uri, false);
+  let document: vscode.TextDocument;
+  try {
+    document = await vscode.workspace.openTextDocument(uri);
+  } catch (err) {
+    logger.error(`revealFile: could not open ${uriValue}`, err);
+    showNotification({ severity: 'error', message: `PinPoint: ${label} no longer exists.` });
+    return;
+  }
+  try {
+    await vscode.window.showTextDocument(document, { preview: false, preserveFocus: false });
+  } catch (err) {
+    logger.error(`revealFile: could not show ${uriValue}`, err);
+    showNotification({
+      severity: 'error',
+      message: `PinPoint could not open ${label}: ${err instanceof Error ? err.message : String(err)}`,
+    });
+  }
+}
+
+export async function refresh(deps: CommandDeps): Promise<void> {
+  deps.tree?.refreshAll();
+  deps.decorations?.refreshAll();
 }
 
 /** Keeps `pinpoint.readOnly` and `pinpoint.hasPins` in step with the registry (commands §8). */

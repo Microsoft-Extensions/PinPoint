@@ -1,11 +1,12 @@
 import * as vscode from 'vscode';
-import { registerCommands } from './commands';
+import { READ_ONLY_MESSAGE, registerCommands } from './commands';
 import { ConfigStore, type Config } from './config';
 import { DecorationController } from './decorationController';
 import { LineTracker } from './lineTracker';
 import { createLogger, guard } from './log';
 import { PinCodeLensProvider } from './pinCodeLensProvider';
 import { PinManager } from './pinManager';
+import { PinTreeDataProvider } from './pinTreeDataProvider';
 import { RenderScheduler } from './renderScheduler';
 
 let runtime: { scheduler: RenderScheduler } | undefined;
@@ -48,6 +49,19 @@ export function activate(context: vscode.ExtensionContext): PinPointApi {
     logger,
   });
   const codeLens = new PinCodeLensProvider({ pinManager, config: config.value });
+  const tree = new PinTreeDataProvider({
+    pinManager,
+    folders,
+    extensionUri: context.extensionUri,
+    scheduler,
+    logger,
+  });
+  const treeView = vscode.window.createTreeView('pinpointExplorer', {
+    treeDataProvider: tree,
+    showCollapseAll: true,
+  });
+  tree.attachView(treeView);
+  treeView.message = pinManager.isReadOnly() ? READ_ONLY_MESSAGE : undefined;
   runtime = { scheduler };
 
   context.subscriptions.push(
@@ -61,6 +75,8 @@ export function activate(context: vscode.ExtensionContext): PinPointApi {
     scheduler,
     decorations,
     codeLens,
+    tree,
+    treeView,
     vscode.languages.registerCodeLensProvider('*', codeLens),
     vscode.window.onDidChangeTextEditorSelection(
       guard('codeLens.selection', logger, () =>
@@ -97,7 +113,9 @@ export function activate(context: vscode.ExtensionContext): PinPointApi {
     ),
   );
 
-  context.subscriptions.push(...registerCommands({ pinManager, logger }));
+  context.subscriptions.push(
+    ...registerCommands({ pinManager, logger, tree, treeView, decorations }),
+  );
 
   return {
     getConfig: () => ({ ...config.value }),

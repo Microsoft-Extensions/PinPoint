@@ -7,8 +7,10 @@ import {
   emptyProfileMessage,
   formatBytes,
   parseToggleArgs,
+  pinIdFrom,
   refusalNotification,
   toQuickPickItem,
+  uriFrom,
 } from '../../commands';
 import type { Pin } from '../../pinManager';
 
@@ -90,6 +92,19 @@ suite('commands', () => {
     assert.strictEqual(emptyProfileMessage(['a', 'b']), 'No pins in a, b.');
   });
 
+  test('command arguments accept both ids and tree nodes', () => {
+    const pinNode = { kind: 'pin', folderUri: 'file:///ws', pinId: 'p9', fileUri: 'file:///ws/a.ts' };
+    const fileNode = { kind: 'file', folderUri: 'file:///ws', uri: 'file:///ws/b.ts' };
+    assert.strictEqual(pinIdFrom('p1'), 'p1');
+    assert.strictEqual(pinIdFrom(pinNode), 'p9');
+    assert.strictEqual(pinIdFrom(fileNode), undefined);
+    assert.strictEqual(pinIdFrom(''), undefined);
+    assert.strictEqual(uriFrom('file:///ws/a.ts'), 'file:///ws/a.ts');
+    assert.strictEqual(uriFrom(fileNode), 'file:///ws/b.ts');
+    assert.strictEqual(uriFrom(pinNode), 'file:///ws/a.ts');
+    assert.strictEqual(uriFrom(undefined), undefined);
+  });
+
   test('commands are registered and safe without an editor', async () => {
     const ext = vscode.extensions.all.find((e) => e.packageJSON?.name === 'pinpoint');
     assert.ok(ext);
@@ -97,9 +112,17 @@ suite('commands', () => {
     const ids = await vscode.commands.getCommands(true);
     assert.ok(ids.includes('pinpoint.togglePin'));
     assert.ok(ids.includes('pinpoint.jumpTo'));
+    assert.ok(ids.includes('pinpoint.setNote'));
+    assert.ok(ids.includes('pinpoint.removePin'));
+    assert.ok(ids.includes('pinpoint.revealFile'));
+    assert.ok(ids.includes('pinpoint.refresh'));
 
-    // No workspace, no editor: both commands resolve without throwing.
+    // No workspace, no editor: every command resolves without throwing.
     await vscode.commands.executeCommand('pinpoint.togglePin');
     await vscode.commands.executeCommand('pinpoint.jumpTo', 'no-such-pin');
+    await vscode.commands.executeCommand('pinpoint.setNote', 'no-such-pin');
+    await vscode.commands.executeCommand('pinpoint.removePin');
+    await vscode.commands.executeCommand('pinpoint.revealFile');
+    await vscode.commands.executeCommand('pinpoint.refresh');
   });
 });
