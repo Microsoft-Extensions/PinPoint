@@ -9,6 +9,7 @@ import {
   mapInside,
   rangesOverlap,
   reconcile,
+  searchDocument,
   sortChanges,
   toChangeInfo,
   type ChangeInfo,
@@ -397,5 +398,37 @@ suite('reconciliation', () => {
     ], numbered(20));
     assert.strictEqual(r.get('p')?.line, 6);
     assert.strictEqual(r.get('p')?.status, undefined);
+  });
+});
+
+suite('searchDocument (branch switch / rename reconciliation)', () => {
+  test('keeps a pin on its line when the text still matches', () => {
+    const updates = searchDocument([pinAt('p', 5)], arraySource(numbered(20)), 25);
+    assert.strictEqual(updates[0].line, 5);
+    assert.strictEqual(updates[0].status, 'active');
+  });
+
+  test('re-anchors to the nearest matching line within the radius', () => {
+    const lines = numbered(20);
+    lines[9] = 'line 5';
+    lines[5] = 'moved away';
+    const updates = searchDocument([pinAt('p', 5)], arraySource(lines), 25);
+    assert.strictEqual(updates[0].line, 9);
+    assert.strictEqual(updates[0].status, 'active');
+  });
+
+  test('orphans a pin whose text is gone', () => {
+    const updates = searchDocument([pinAt('p', 5)], arraySource(['a', 'b', 'c']), 2);
+    assert.strictEqual(updates[0].status, 'orphaned');
+  });
+
+  test('leaves a missing-file pin untouched', () => {
+    const updates = searchDocument(
+      [{ ...pinAt('p', 5), status: 'missing-file' as const }],
+      arraySource(numbered(20)),
+      25,
+    );
+    assert.strictEqual(updates[0].line, 5);
+    assert.strictEqual(updates[0].status, undefined);
   });
 });

@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import * as vscode from 'vscode';
 import type { Logger } from './log';
+import { isUriWithin, remapUri, type UriRename } from './uriUtils';
 
 export type PinStatus = 'active' | 'orphaned' | 'missing-file';
 
@@ -400,6 +401,207 @@ export class PinManager implements vscode.Disposable {
     return this.createPin(uri, line, textPreview);
   }
 
+  /**
+   * Updates the live workspace-folder set after a folder was added or removed
+   * (data model §6). Folders are keyed by URI and resolved lazily; an added folder
+   * starts under `default` until its branch is resolved. Unknown keys are ignored.
+   */
+  setFolders(folders: readonly vscode.WorkspaceFolder[]): void {
+    const next = new Map<string, FolderState>();
+    for (const folder of folders) {
+      const key = folder.uri.toString();
+      const existing = this.folders.get(key) ?? this.retained.get(key);
+      if (existing) {
+        this.retained.delete(key);
+        next.set(key, existing);
+      } else {
+        next.set(key, {
+          activeBranch: DEFAULT_BRANCH,
+          pins: new Map([[DEFAULT_BRANCH, []]]),
+        });
+      }
+    }
+    for (const [key, state] of this.folders) {
+      if (!next.has(key)) {
+        // A removed folder keeps its bucket, hidden, so re-adding restores its pins.
+        this.retained.set(key, state);
+      }
+    }
+    this.folders.clear();
+    for (const [key, state] of next) {
+      this.folders.set(key, state);
+    }
+    this.markDirty();
+  }
+
+  /**
+   * Rewrites every pin whose URI is at or beneath a renamed path (P4-05).
+   *
+   * Runs across every bucket of every folder: an exact match is a file rename, a
+   * prefix match is a directory rename. A rename onto a path that already holds an
+   * active pin on the same line merges to one record. Returns the affected document
+   * URIs so callers can re-render precisely.
+   */
+  applyRenames(renames: readonly UriRename[]): readonly string[] {
+    if (this.readOnly || renames.length === 0) {
+      return [];
+    }
+    const affected = new Set<string>();
+    const folderMoves: { from: string; to: string; state: FolderState; branch: string }[] = [];
+    for (const [folderUri, state] of [...this.folders]) {
+      // A rename of the workspace folder itself re-keys the bucket so its pins stay
+      // reachable; a pin's folder lookup is by URI prefix, not by the stored key.
+      const nextFolderUri = remapUri(folderUri, renames);
+      const folderMoved = nextFolderUri !== undefined && !this.folders.has(nextFolderUri);
+      const folderAffected = new Set<string>();
+      for (const [branch, bucket] of state.pins) {
+        const draft: Pin[] = [];
+        for (const pin of bucket) {
+          const target = remapUri(pin.uri, renames);
+          if (target === undefined || target === pin.uri) {
+            draft.push(pin);
+            continue;
+          }
+          affected.add(pin.uri);
+          affected.add(target);
+          folderAffected.add(pin.uri);
+          folderAffected.add(target);
+          draft.push(this.rewrittenPin(pin, target));
+        }
+        if (draft.some((pin, index) => pin !== bucket[index])) {
+          state.pins.set(branch, this.mergeDuplicatePositions(draft));
+        }
+      }
+      if (folderMoved) {
+        folderMoves.push({ from: folderUri, to: nextFolderUri, state, branch: state.activeBranch });
+        continue;
+      }
+      if (folderAffected.size > 0) {
+        this.emit('moved', folderUri, state.activeBranch, [...folderAffected]);
+      }
+    }
+    for (const move of folderMoves) {
+      this.folders.delete(move.from);
+      this.folders.set(move.to, move.state);
+      this.emit('moved', move.to, move.branch, [...affected]);
+    }
+    return [...affected];
+  }
+
+  private rewrittenPin(pin: Pin, target: string): Pin {
+    let relativePath = pin.relativePath;
+    try {
+      const parsed = vscode.Uri.parse(target, true);
+      relativePath = vscode.workspace.asRelativePath(parsed, this.folders.size > 1);
+    } catch {
+      // Keep the stored path; it is a display cache, not a key.
+    }
+    return Object.freeze({
+      ...pin,
+      uri: target,
+      relativePath,
+      updatedAt: Math.max(this.clock(), pin.updatedAt),
+    });
+  }
+
+  /**
+   * Demotes an `active` pin that lands on a line of the same file already covered by
+   * another `active` pin, so a merging rename never leaves two active pins on one line
+   * (data model §3.2). The older record keeps the line; the other becomes `orphaned`
+   * and is preserved rather than silently dropped.
+   */
+  private mergeDuplicatePositions(bucket: readonly Pin[]): readonly Pin[] {
+    const claimed = new Set<string>();
+    return [...bucket]
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .map((pin) => {
+        if (pin.status !== 'active') {
+          return pin;
+        }
+        const key = `${pin.uri}\u0000${String(pin.line)}`;
+        if (!claimed.has(key)) {
+          claimed.add(key);
+          return pin;
+        }
+        return Object.freeze({
+          ...pin,
+          status: 'orphaned' as const,
+          updatedAt: Math.max(this.clock(), pin.updatedAt),
+        });
+      });
+  }
+
+  /**
+   * Marks every pin under a deleted path `missing-file`, keeping the record and its
+   * line (P4-06). Returns the affected URIs.
+   */
+  markMissing(paths: readonly string[]): readonly string[] {
+    if (this.readOnly || paths.length === 0) {
+      return [];
+    }
+    const affected = new Set<string>();
+    for (const [folderUri, state] of this.folders) {
+      const folderAffected = new Set<string>();
+      for (const [branch, bucket] of state.pins) {
+        const next = bucket.map((pin) => {
+          if (pin.status === 'missing-file' || !paths.some((path) => isUriWithin(pin.uri, path))) {
+            return pin;
+          }
+          affected.add(pin.uri);
+          folderAffected.add(pin.uri);
+          return Object.freeze({
+            ...pin,
+            status: 'missing-file' as const,
+            updatedAt: Math.max(this.clock(), pin.updatedAt),
+          });
+        });
+        if (next.some((pin, index) => pin !== bucket[index])) {
+          state.pins.set(branch, next);
+        }
+      }
+      if (folderAffected.size > 0) {
+        this.emit('status', folderUri, state.activeBranch, [...folderAffected]);
+      }
+    }
+    return [...affected];
+  }
+
+  /**
+   * Clears `missing-file` back to `orphaned` for every pin whose file is reachable
+   * again, so a restore or branch switch reconciles instead of staying stuck
+   * (P4-06). `exists` answers per URI (sync so handlers stay non-async).
+   */
+  clearMissing(uris: readonly string[], exists: (uri: string) => boolean): readonly string[] {
+    if (this.readOnly || uris.length === 0) {
+      return [];
+    }
+    const affected = new Set<string>();
+    for (const [folderUri, state] of this.folders) {
+      const folderAffected = new Set<string>();
+      for (const [branch, bucket] of state.pins) {
+        const next = bucket.map((pin) => {
+          if (pin.status !== 'missing-file' || !exists(pin.uri)) {
+            return pin;
+          }
+          affected.add(pin.uri);
+          folderAffected.add(pin.uri);
+          return Object.freeze({
+            ...pin,
+            status: 'orphaned' as const,
+            updatedAt: Math.max(this.clock(), pin.updatedAt),
+          });
+        });
+        if (next.some((pin, index) => pin !== bucket[index])) {
+          state.pins.set(branch, next);
+        }
+      }
+      if (folderAffected.size > 0) {
+        this.emit('status', folderUri, state.activeBranch, [...folderAffected]);
+      }
+    }
+    return [...affected];
+  }
+
   createPin(uri: string, line: number, textPreview: string, note?: string): Result<Pin> {
     const refused = this.checkWritable<Pin>();
     if (refused) {
@@ -556,9 +758,7 @@ export class PinManager implements vscode.Disposable {
       return;
     }
     folder.activeBranch = branch;
-    if (!folder.pins.has(branch)) {
-      folder.pins.set(branch, []);
-    }
+    // No bucket is created for an empty profile; one appears on the first pin (P4-04).
     const uris = [...new Set(this.activeBucket(folder).map((p) => p.uri))];
     this.emit('bulk', folderUri, branch, uris);
   }

@@ -9,8 +9,8 @@
 [![Semgrep](https://img.shields.io/badge/Semgrep-code%20scanning-1B8A5A?logo=semgrep)](https://github.com/ShivamDParab/PinPoint/security/code-scanning)
 
 > **Status: pre-release.** PinPoint is not published to the Marketplace yet. The core engine, visual
-> layer and sidebar are implemented and tested; branch resolution and packaging remain. See the
-> [implementation roadmap](docs/roadmap/implementation-plan.md).
+> layer, sidebar, branch isolation and filesystem resilience are implemented and tested; packaging and
+> release remain. See the [implementation roadmap](docs/roadmap/implementation-plan.md).
 
 PinPoint is a zero-dependency VS Code extension for marking lines you need to come back to —
 a TODO you are not done with, a function you are reviewing, a config value you keep re-finding.
@@ -34,7 +34,8 @@ Unlike a plain bookmark, a PinPoint pin **follows its line** as code moves, and 
 | :--- | :--- |
 | Pin / unpin any line, with keyboard, command palette, CodeLens, or gutter hover | implemented |
 | Pins follow insertions, deletions, formatting, and cut/paste | implemented |
-| Per-Git-branch pin profiles, with a `default` profile for non-Git folders | planned (Phase 4) |
+| Per-Git-branch pin profiles, with a `default` profile for non-Git folders | implemented |
+| Rename/delete resilience: pins follow moved files and mark missing ones | implemented |
 | Gutter pin icons, subtle line highlight, end-of-line note decoration | implemented |
 | Clickable “Pin line” CodeLens on the active line | implemented |
 | Sidebar explorer grouped by file, with `active` / `orphaned` / `missing-file` status | implemented |
@@ -100,13 +101,13 @@ Details: [`docs/architecture/overview.md`](docs/architecture/overview.md).
 
 | Environment | Support |
 | :--- | :--- |
-| VS Code Desktop, local folder | planned — primary target |
-| Remote-SSH / Dev Containers / WSL | planned — branch resolution must use the workspace FS API |
-| VS Code for the Web (`vscode.dev`) | planned — **not supported**; the extension needs filesystem access |
-| Non-Git folder | planned — pins stored under the `default` profile |
-| Multi-root workspace | planned — see [`docs/guides/known-limitations.md`](docs/guides/known-limitations.md) |
+| VS Code Desktop, local folder | supported — primary target |
+| Remote-SSH / Dev Containers / WSL | supported — branch resolution uses the workspace FS API |
+| VS Code for the Web (`vscode.dev`) | **not supported**; the extension needs filesystem access |
+| Non-Git folder | supported — pins stored under the `default` profile |
+| Multi-root workspace | supported — see [`docs/guides/known-limitations.md`](docs/guides/known-limitations.md) |
 
-Minimum VS Code version: **1.85** (planned; recorded in `package.json` as `engines.vscode`).
+Minimum VS Code version: **1.85** (recorded in `package.json` as `engines.vscode`).
 
 ## Documentation
 
@@ -128,7 +129,7 @@ Minimum VS Code version: **1.85** (planned; recorded in `package.json` as `engin
 | 1 | Core engine, line tracking, persistence | Done |
 | 2 | Visual layer, gutter hints, CodeLens | Code-complete (gate open) |
 | 3 | Sidebar tree view, hover previews, notes | Code-complete (gate open) |
-| 4 | Branch isolation and filesystem resilience | Not started |
+| 4 | Branch isolation and filesystem resilience | Code-complete (gate open) |
 
 Full detail: [`docs/roadmap/implementation-plan.md`](docs/roadmap/implementation-plan.md).
 

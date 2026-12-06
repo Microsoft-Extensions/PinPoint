@@ -340,6 +340,11 @@ export interface LineTrackerDeps {
   logger: Logger;
   /** Resource-scoped `searchRadiusLines`; defaults to `config.searchRadiusLines`. */
   radiusFor?: (uri: string) => number;
+  /**
+   * True while a `git checkout` is rewriting this document's branch (branch isolation §6).
+   * Such reloads emit `contentChanges` that must not shift the outgoing branch's pins.
+   */
+  isBranchPending?: (uri: string) => boolean;
 }
 
 /**
@@ -351,6 +356,7 @@ export class LineTracker implements vscode.Disposable {
   private readonly config: Config;
   private readonly logger: Logger;
   private readonly radiusFor: (uri: string) => number;
+  private readonly isBranchPending: (uri: string) => boolean;
   private readonly lastProcessedVersion = new Map<string, number>();
   private readonly subscription: vscode.Disposable;
   private slowPathCount = 0;
@@ -361,13 +367,21 @@ export class LineTracker implements vscode.Disposable {
     this.config = deps.config;
     this.logger = deps.logger;
     this.radiusFor = deps.radiusFor ?? (() => this.config.searchRadiusLines);
+    this.isBranchPending = deps.isBranchPending ?? (() => false);
     this.subscription = vscode.workspace.onDidChangeTextDocument((event) => this.handle(event));
   }
 
   handle(event: vscode.TextDocumentChangeEvent): void {
     try {
+      const uri = event.document.uri.toString();
+      if (event.contentChanges.length > 0 && this.isBranchPending(uri)) {
+        // The incoming branch's bucket is reconciled after the switch; applying these
+        // deltas to the outgoing branch's pins would shift the wrong profile (§6).
+        this.lastProcessedVersion.set(uri, event.document.version);
+        return;
+      }
       this.applyBatch({
-        uri: event.document.uri.toString(),
+        uri,
         version: event.document.version,
         changes: event.contentChanges,
         source: {
@@ -426,6 +440,25 @@ export class LineTracker implements vscode.Disposable {
     return true;
   }
 
+  /**
+   * Reconciles a document's pins against its current text without an edit batch.
+   * Used after a branch switch or a file rename, when the stored lines describe a
+   * profile the document was not showing (branch isolation §6, P4-05/P4-06).
+   *
+   * Each non-missing pin is re-anchored from `textPreview` (exact line first, then the
+   * search radius) and becomes `active` or `orphaned`. Returns true when an
+   * `applyUpdates` call was made.
+   */
+  reconcileDocument(uri: string, source: TextSource): boolean {
+    const pins = this.pinManager.pinsForDocument(uri);
+    if (pins.length === 0) {
+      return false;
+    }
+    const updates = searchDocument(pins, source, this.radiusFor(uri));
+    this.pinManager.applyUpdates(uri, updates);
+    return true;
+  }
+
   /** §9.2: A1 was violated, so no arithmetic. Search the whole document instead. */
   private slowPath(uri: string, pins: readonly Pin[], source: TextSource): void {
     this.slowPathCount++;
@@ -433,23 +466,7 @@ export class LineTracker implements vscode.Disposable {
       `lineTracker: overlapping ranges in ${uri}; whole-document search (${String(this.slowPathCount)} this session)` +
         (this.slowPathCount > 1 ? ' — this is a bug, please report it' : ''),
     );
-    const claimed = new Set<number>();
-    const updates: LineUpdate[] = pins.map((pin) => {
-      if (pin.status === 'missing-file') {
-        return { pinId: pin.id, line: pin.line, covered: false, contained: false };
-      }
-      const target =
-        pin.status === 'active' &&
-        pin.line < source.lineCount &&
-        source.lineText(pin.line).trim() === pin.textPreview
-          ? pin.line
-          : findNearestIn(source, pin.textPreview, pin.line, source.lineCount, claimed);
-      if (target === undefined || claimed.has(target)) {
-        return { pinId: pin.id, line: pin.line, covered: false, contained: false, status: 'orphaned' };
-      }
-      claimed.add(target);
-      return { pinId: pin.id, line: target, covered: false, contained: false, status: 'active' };
-    });
+    const updates = searchDocument(pins, source, source.lineCount);
     this.pinManager.applyUpdates(uri, updates);
   }
 
@@ -457,6 +474,40 @@ export class LineTracker implements vscode.Disposable {
     this.subscription.dispose();
     this.lastProcessedVersion.clear();
   }
+}
+
+/**
+ * Re-anchors every pin from its `textPreview`: the current line wins when it still
+ * matches, otherwise the nearest match within `radius` is used. Used when there is no
+ * delta to apply — a branch switch, a rename, or an A1 violation.
+ */
+export function searchDocument(
+  pins: readonly Pin[],
+  source: TextSource,
+  radius: number,
+): LineUpdate[] {
+  const claimed = new Set<number>();
+  const updates = [...pins]
+    .sort((a, b) => a.line - b.line || (a.id < b.id ? -1 : 1))
+    .map((pin) => {
+      if (pin.status === 'missing-file') {
+        return { pinId: pin.id, line: pin.line, covered: false, contained: false };
+      }
+      const exact =
+        pin.line >= 0 &&
+        pin.line < source.lineCount &&
+        source.lineText(pin.line).trim() === pin.textPreview &&
+        !claimed.has(pin.line);
+      const target = exact
+        ? pin.line
+        : findNearestIn(source, pin.textPreview, pin.line, radius, claimed);
+      if (target === undefined || claimed.has(target)) {
+        return { pinId: pin.id, line: pin.line, covered: false, contained: false, status: 'orphaned' as const };
+      }
+      claimed.add(target);
+      return { pinId: pin.id, line: target, covered: false, contained: false, status: 'active' as const };
+    });
+  return updates;
 }
 
 /** Lines whose text an edit could have changed, in post-batch coordinates (§9.3). */

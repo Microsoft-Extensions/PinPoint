@@ -298,3 +298,53 @@ suite('LT integration', () => {
     }
   });
 });
+
+suite('branch-switch window rule (§6)', () => {
+  test('content changes are dropped while a HEAD change is pending', async () => {
+    const editor = await openDoc(numbered(10));
+    const uri = editor.document.uri.toString();
+    const registry = new Registry([makePin(uri, 'p', 5, 'line 5')]);
+    let pending = true;
+    const tracker = new LineTracker({
+      pinManager: registry,
+      config: { showCodeLens: true, decorationStyle: 'full', debounceMs: 75, searchRadiusLines: 25 },
+      logger: silentLogger,
+      radiusFor: () => 25,
+      isBranchPending: () => pending,
+    });
+    try {
+      await editAndCapture(editor, (builder) => builder.insert(new vscode.Position(0, 0), 'x\ny\nz\n'));
+      assert.strictEqual(registry.applied.length, 0, 'a checkout reload must not shift the outgoing pins');
+      assert.strictEqual(registry.pin('p').line, 5);
+
+      pending = false;
+      await editAndCapture(editor, (builder) => builder.insert(new vscode.Position(0, 0), 'w\n'));
+      // The next real edit applies, and drift correction re-anchors to the real
+      // "line 5" (now at index 9 after the skipped reload and the one-line insert).
+      const last = registry.applied[registry.applied.length - 1];
+      assert.strictEqual(last[0].line, 9);
+    } finally {
+      tracker.dispose();
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    }
+  });
+
+  test('reconcileDocument re-anchors the incoming branch against the live text', async () => {
+    const editor = await openDoc(numbered(20));
+    const uri = editor.document.uri.toString();
+    const registry = new Registry([makePin(uri, 'p', 3, 'line 9')]);
+    const tracker = makeTracker(registry);
+    try {
+      const applied = tracker.reconcileDocument(uri, {
+        lineCount: editor.document.lineCount,
+        lineText: (line) => editor.document.lineAt(line).text,
+      });
+      assert.strictEqual(applied, true);
+      assert.strictEqual(registry.pin('p').line, 9);
+      assert.strictEqual(registry.pin('p').status, 'active');
+    } finally {
+      tracker.dispose();
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    }
+  });
+});

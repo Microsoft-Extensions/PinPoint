@@ -1,5 +1,7 @@
 import * as vscode from 'vscode';
 import type { DecorationController } from '../decorationController';
+import type { GitBranchResolver } from '../gitBranchResolver';
+import type { LineTracker } from '../lineTracker';
 import { guard, type Logger } from '../log';
 import { MAX_NOTE_LENGTH, type Pin, type PinManager, type Result } from '../pinManager';
 import type { PinTreeDataProvider, PinNode } from '../pinTreeDataProvider';
@@ -23,6 +25,10 @@ export interface CommandDeps {
   treeView?: vscode.TreeView<PinNode>;
   /** Optional so command tests can construct the module without decorations. */
   decorations?: DecorationController;
+  /** Optional; `pinpoint.refresh` re-resolves branches and `togglePin` asks before pinning. */
+  branch?: GitBranchResolver;
+  /** Optional; used to reconcile the incoming branch after a `refresh`-driven switch. */
+  lineTracker?: LineTracker;
 }
 
 export type ToggleArgs =
@@ -193,6 +199,20 @@ export async function togglePin(deps: CommandDeps, uriArg?: unknown, lineArg?: u
   if (pinManager.isReadOnly()) {
     showNotification({ severity: 'warning', message: READ_ONLY_MESSAGE });
     return;
+  }
+
+  // Re-resolve the branch if the cached answer is stale, so a pin created right after
+  // an external `git checkout` lands in the correct profile (branch isolation §4).
+  if (deps.branch) {
+    const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.parse(uri, true));
+    if (folder) {
+      try {
+        await deps.branch.ensureFresh(folder);
+        pinManager.setActiveBranch(folder.uri.toString(), deps.branch.getBranch(folder.uri.toString()));
+      } catch (err) {
+        logger.error(`togglePin: could not refresh the branch for ${folder.uri.toString()}`, err);
+      }
+    }
   }
 
   const existing = pinManager
@@ -438,6 +458,28 @@ export async function revealFile(deps: CommandDeps, uriArg?: unknown): Promise<v
 }
 
 export async function refresh(deps: CommandDeps): Promise<void> {
+  if (deps.branch) {
+    try {
+      await deps.branch.resolveAll();
+    } catch (err) {
+      deps.logger.error('refresh: could not re-resolve branches', err);
+    }
+    for (const folder of vscode.workspace.workspaceFolders ?? []) {
+      const folderUri = folder.uri.toString();
+      deps.pinManager.setActiveBranch(folderUri, deps.branch.getBranch(folderUri));
+    }
+    // The active buckets may now describe text the files no longer hold.
+    for (const document of vscode.workspace.textDocuments) {
+      try {
+        deps.lineTracker?.reconcileDocument(document.uri.toString(), {
+          lineCount: document.lineCount,
+          lineText: (line) => document.lineAt(line).text,
+        });
+      } catch (err) {
+        deps.logger.error(`refresh: could not reconcile ${document.uri.toString()}`, err);
+      }
+    }
+  }
   deps.tree?.refreshAll();
   deps.decorations?.refreshAll();
 }

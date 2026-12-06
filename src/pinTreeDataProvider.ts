@@ -113,6 +113,7 @@ export class PinTreeDataProvider implements vscode.TreeDataProvider<PinNode>, vs
   private readonly nodes = new Map<string, PinNode>();
   private readonly subscription: vscode.Disposable;
   private readonly dirty = new Set<string>();
+  private folders: readonly vscode.WorkspaceFolder[];
   private fullDirty = false;
   private scheduled = false;
   private disposed = false;
@@ -121,9 +122,19 @@ export class PinTreeDataProvider implements vscode.TreeDataProvider<PinNode>, vs
   readonly onDidChangeTreeData: vscode.Event<PinNode | undefined> = this.emitter.event;
 
   constructor(private readonly deps: PinTreeDeps) {
+    this.folders = deps.folders;
     this.subscription = deps.pinManager.onDidChangePins(
       guard('tree.pins', deps.logger, (event) => this.onPinsChanged(event as PinChangeEvent)),
     );
+  }
+
+  /**
+   * Replaces the folder set after `onDidChangeWorkspaceFolders` (P4-07). A root
+   * rebuild is required because the folder level itself can appear or disappear.
+   */
+  setFolders(folders: readonly vscode.WorkspaceFolder[]): void {
+    this.folders = folders;
+    this.refreshAll();
   }
 
   /** Keeps `view.badge` and `view.description` in step with the active profile (tree view §7). */
@@ -134,17 +145,17 @@ export class PinTreeDataProvider implements vscode.TreeDataProvider<PinNode>, vs
 
   getChildren(element?: PinNode): PinNode[] {
     if (element === undefined) {
-      if (this.deps.folders.length <= 1) {
-        const folder = this.deps.folders[0];
+      if (this.folders.length <= 1) {
+        const folder = this.folders[0];
         return folder ? this.fileNodes(folder) : [];
       }
-      return this.deps.folders
+      return this.folders
         .filter((folder) => this.deps.pinManager.pinsForFolder(folder.uri.toString()).length > 0)
         .map((folder) => this.folderNode(folder));
     }
     switch (element.kind) {
       case 'folder': {
-        const folder = this.deps.folders.find(
+        const folder = this.folders.find(
           (candidate) => candidate.uri.toString() === element.folderUri,
         );
         return folder ? this.fileNodes(folder) : [];
@@ -161,10 +172,10 @@ export class PinTreeDataProvider implements vscode.TreeDataProvider<PinNode>, vs
       case 'pin':
         return this.fileNode(element.folderUri, element.fileUri);
       case 'file': {
-        if (this.deps.folders.length <= 1) {
+        if (this.folders.length <= 1) {
           return undefined;
         }
-        const folder = this.deps.folders.find(
+        const folder = this.folders.find(
           (candidate) => candidate.uri.toString() === element.folderUri,
         );
         return folder ? this.folderNode(folder) : undefined;
@@ -319,7 +330,7 @@ export class PinTreeDataProvider implements vscode.TreeDataProvider<PinNode>, vs
   private folderFor(uri: string): vscode.WorkspaceFolder | undefined {
     let best: vscode.WorkspaceFolder | undefined;
     const parsed = vscode.Uri.parse(uri, true);
-    for (const folder of this.deps.folders) {
+    for (const folder of this.folders) {
       const base = folder.uri.path.endsWith('/') ? folder.uri.path : `${folder.uri.path}/`;
       if (
         parsed.scheme === folder.uri.scheme &&
@@ -423,7 +434,7 @@ export class PinTreeDataProvider implements vscode.TreeDataProvider<PinNode>, vs
   private fileLabel(uri: string, pin: Pin | undefined): string {
     try {
       const parsed = vscode.Uri.parse(uri, true);
-      for (const folder of this.deps.folders) {
+      for (const folder of this.folders) {
         const base = folder.uri.path.endsWith('/') ? folder.uri.path : `${folder.uri.path}/`;
         if (
           parsed.scheme === folder.uri.scheme &&
@@ -444,7 +455,7 @@ export class PinTreeDataProvider implements vscode.TreeDataProvider<PinNode>, vs
     if (!view) {
       return;
     }
-    const folders = this.deps.folders;
+    const folders = this.folders;
     let count = 0;
     for (const folder of folders) {
       count += this.deps.pinManager.pinsForFolder(folder.uri.toString()).length;
