@@ -1,0 +1,261 @@
+# Command Reference
+
+**Purpose:** The complete contract for every command PinPoint registers: identifier, arguments,
+behavior, preconditions, and failure modes.
+**Audience:** User and contributor.
+**Source of truth:** this document for behavior; `src/commands/` and `package.json` for the
+implementation.
+**Status:** all six commands are registered in `src/commands/index.ts` and declared in `package.json`.
+`pinpoint.removePin` and `pinpoint.revealFile` are hidden from the palette and reached from tree menus.
+
+Command IDs are copy-exact. They appear in `package.json`, in CodeLens and hover command links, and in
+user keybindings; a rename is a breaking change requiring a `CHANGELOG` entry.
+
+---
+
+## 1. Inventory
+
+| ID | Title | Keybinding | Arguments | Visible in palette |
+| :--- | :--- | :--- | :--- | :--- |
+| `pinpoint.togglePin` | PinPoint: Toggle Pin | `Ctrl+Alt+P` / `Cmd+Alt+P` | optional `[uri, line]` | Yes |
+| `pinpoint.jumpTo` | PinPoint: Jump to Pin | — | optional `[pinId]` | Yes |
+| `pinpoint.setNote` | PinPoint: Set Note | — | optional `[pinId]` | Yes |
+| `pinpoint.removePin` | PinPoint: Remove Pin | — | required `[pinId]` | **No** (hidden) |
+| `pinpoint.revealFile` | PinPoint: Reveal File | — | required `[uri]` | **No** (hidden) |
+| `pinpoint.refresh` | PinPoint: Refresh Pins | — | none | Yes |
+
+`removePin` and `revealFile` are hidden from the command palette because they require an argument
+that only a tree item supplies. Invoking them from the palette would either fail or need a picker
+that duplicates `jumpTo`. Hidden via a `commandPalette` menu entry with `when: false`
+([contributions](contributions.md)).
+
+All commands return `Promise<void>`. None of them throws: every failure is a notification plus an
+output-channel line.
+
+---
+
+## 2. `pinpoint.togglePin`
+
+**Title:** PinPoint: Toggle Pin · **Keybinding:** `ctrl+alt+p` / `cmd+alt+p` when `editorTextFocus`
+
+```
+pinpoint.togglePin(uri?: string, line?: number)
+```
+
+| Aspect | Contract |
+| :--- | :--- |
+| No arguments | Uses `window.activeTextEditor`; fails silently if there is none |
+| With arguments | `uri` is a `Uri.toString()` value; `line` is 0-indexed. Used by the CodeLens and the gutter hover |
+| Target resolution | `uri` must resolve to an open or openable document inside a workspace folder; `line` must be an integer `>= 0` |
+| Existing pin at `(uri, line)`, any status | **Removes it.** Toggling never stacks a second pin on an occupied line |
+| No pin at `(uri, line)` | Creates an `active` pin, capturing `textPreview` from the line |
+| Cursor on a pinned line, no args | Removes that pin |
+
+Argument handling matters because the CodeLens and the hover pass the URI and line captured when the
+lens was rendered. If the cursor has since moved, the arguments still describe the line the user
+clicked, so they win over the current selection.
+
+### 2.1 Preconditions checked before any mutation
+
+| Condition | Result |
+| :--- | :--- |
+| Read-only mode (state written by a newer major, [data-model §4](../architecture/data-model.md#4-migrations)) | Warning: `PinPoint is read-only because its stored data was written by a newer version.` No change |
+| Storage budget exceeded and the action would **create** a pin ([data-model §5](../architecture/data-model.md#5-storage-budget)) | Error naming the current size. No change. **Removal is still allowed** |
+| Document is `untitled:` | Warning: `PinPoint cannot pin an unsaved file. Save it first.` |
+| File is outside every workspace folder | Warning: `PinPoint can only pin files inside the current workspace.` |
+| `line` is not a valid integer, or `>= document.lineCount` | Error logged; no change; no notification (the arguments came from PinPoint) |
+| Storage write fails | Error with the underlying message; in-memory change is rolled back |
+
+### 2.2 Effects
+
+1. `PinManager` mutates the active folder's branch bucket.
+2. `onDidChangePins` fires with reason `added` or `removed`.
+3. Decorations render after the debounce; the tree refreshes on its lane; the CodeLens refreshes if
+   the affected line is the cursor line.
+4. Persistence is scheduled on the normal flush (500 ms), not written synchronously.
+
+There is no undo entry. A mis-toggle is corrected by toggling again.
+
+---
+
+## 3. `pinpoint.jumpTo`
+
+**Title:** PinPoint: Jump to Pin · **Keybinding:** none
+
+```
+pinpoint.jumpTo(pinId?: string)
+```
+
+| Invocation | Behavior |
+| :--- | :--- |
+| Tree item click / context menu | Argument is the pin id |
+| Command palette, no argument | Opens a `QuickPick` of pins in the active profile |
+| Argument names an unknown pin | Notification: `That pin no longer exists.` No other effect |
+
+### 3.1 QuickPick
+
+| Element | Content |
+| :--- | :--- |
+| Placeholder | `Jump to a pin` |
+| Item label | `relativePath` |
+| Item description | `line N` (1-indexed) |
+| Item detail | `textPreview`, then `note` on a second line if present |
+| Sort | The same order as the tree: file path, then line |
+| Item count | All pins in the active profile, across all folders in a multi-root workspace |
+| Empty list | The command shows `No pins in <branch>.` and returns |
+
+### 3.2 Reveal behavior
+
+1. `showTextDocument(uri, { preview: false, preserveFocus: false })`.
+   `preview: false` because a pin is a deliberate destination; replacing the current tab would break
+   the back-and-forth workflow between three pins.
+2. Clamp `line` to `document.lineCount - 1`.
+3. `selection = new Selection(line, 0, line, 0)` — this also places the CodeLens on the line.
+4. `revealRange(new Range(line, 0, line, lineLength), TextEditorRevealType.InCenter)`.
+5. Select the pin's row in the sidebar and expand its ancestors (`treeView.reveal` with
+   `select: true, focus: false`). Continuous editor → tree following remains deferred.
+
+### 3.3 Failures
+
+| Condition | Result |
+| :--- | :--- |
+| Pin status is `missing-file` | Error: `PinPoint: <path> no longer exists.` No document is opened |
+| Pin status is `orphaned` | Opens normally at the stored line. The gutter shows the orphaned icon; the status bar is not involved |
+| File cannot be opened (permissions, deleted since last check) | Error with the underlying message |
+| Read-only mode | **Allowed.** Navigation is not a mutation |
+
+---
+
+## 4. `pinpoint.setNote`
+
+**Title:** PinPoint: Set Note · **Keybinding:** none · **Arguments:** optional `[pinId]`
+
+```
+pinpoint.setNote(pinId?: string)
+```
+
+| Aspect | Contract |
+| :--- | :--- |
+| With `pinId` | Edits that pin's note, even in a closed file |
+| With an unknown `pinId` | Logged, no notification |
+| Without arguments | Targets the pin on the active editor's cursor line, any status |
+| No pin on the cursor line | Info: `No pin on this line.` No prompt is shown |
+| Input | `showInputBox` pre-filled with the existing note, placeholder `Leave empty to remove the note` |
+| Empty result | Removes the note; the pin itself is kept |
+| Cancelled input | No change |
+| Validation | Maximum 2000 characters, enforced in `validateInput` and again in `PinManager.setNote` |
+| Effect | Fires `onDidChangePins(status)` so the note suffix and tooltip update; persistence is scheduled |
+| Read-only mode | Blocked |
+| Storage over budget | Blocked, because a note is new data ([data model §5](../architecture/data-model.md#5-storage-budget)) |
+
+Notes are plain text. Markdown is stored verbatim and displayed as text, so a note containing a
+command link cannot become clickable.
+
+---
+
+## 5. `pinpoint.removePin`
+
+**Title:** PinPoint: Remove Pin · **Keybinding:** none · **Arguments:** `[pinId: string]`
+
+| Aspect | Contract |
+| :--- | :--- |
+| Source | Pin item's inline action and context menu |
+| Requires an open document | **No.** Works for pins in closed files, which is the point |
+| Unknown id | Logged, no notification |
+| Read-only mode | Blocked with the read-only warning |
+| Effect | Removes the pin from whichever branch bucket contains it, fires `onDidChangePins(removed)` |
+
+This exists separately from `togglePin` because toggling requires the line's document to be the one
+under the cursor; the tree must be able to delete a pin without opening anything.
+
+---
+
+## 6. `pinpoint.revealFile`
+
+**Title:** PinPoint: Reveal File · **Keybinding:** none · **Arguments:** `[uri: string]`
+
+Opens the file at its current cursor position without revealing a specific pin. Intended for a file
+node in the tree whose pins are all orphaned or missing: the user wants to look at the file, not at a
+stale line.
+
+| Condition | Result |
+| :--- | :--- |
+| File exists | `showTextDocument` with `preview: false`; no reveal |
+| File missing | Error: `PinPoint: <path> no longer exists.` |
+| Read-only mode | Allowed |
+
+---
+
+## 7. `pinpoint.refresh`
+
+**Title:** PinPoint: Refresh Pins · **Keybinding:** none · **Arguments:** none
+
+Forces a full tree rebuild and a full decoration pass for visible editors. It re-resolves the branch
+for every workspace folder before rebuilding, which makes it the manual recovery path when a watcher
+event was missed ([branch isolation §4](../architecture/branch-isolation.md#4-when-the-branch-changes)).
+
+Re-resolution runs through `GitBranchResolver.resolveAll`; any folder whose branch changed receives a
+`bulk` event, and every open document is reconciled against its live text so pins return to a real
+status after a missed checkout. It is a support command, not part of normal use, and is placed in the
+view's title bar only.
+
+| Condition | Result |
+| :--- | :--- |
+| Read-only mode | Allowed; nothing is written |
+| No workspace folder | Tree shows the welcome state |
+
+---
+
+## 8. Context Keys
+
+| Key | Type | Set when |
+| :--- | :--- | :--- |
+| `pinpoint.readOnly` | `boolean` | Stored state has a newer major version; all mutations are refused |
+| `pinpoint.hasPins` | `boolean` | The active profile contains at least one pin; used to enable palette entries |
+
+Both are set with `setContext` and updated on `onDidChangePins` and on activation. They are reset in
+`deactivate()`.
+
+---
+
+## 9. Notification Catalogue
+
+Every user-visible message, with its exact text. Inserting a value is shown as `<placeholder>`.
+
+| Kind | Text | Triggered by |
+| :--- | :--- | :--- |
+| Warning | `PinPoint is read-only because its stored data was written by a newer version.` | Any mutation in read-only mode |
+| Error | `PinPoint could not save: <reason>.` | Flush failure |
+| Warning | `PinPoint cannot pin an unsaved file. Save it first.` | `togglePin` on `untitled:` |
+| Warning | `PinPoint can only pin files inside the current workspace.` | `togglePin` outside folders |
+| Error | `PinPoint storage is <size> (limit 512 KiB). Remove unused pins to continue.` | Creation over budget |
+| Warning | `PinPoint storage is <size>. Consider removing unused pins.` | Once per session over 128 KiB |
+| Error | `PinPoint: <path> no longer exists.` | `jumpTo` / `revealFile` on a missing file |
+| Info | `No pins in <branch>.` | `jumpTo` with an empty profile |
+| Info | `No pin on this line.` | `setNote` with no pin on the cursor line |
+| Error | `That pin no longer exists.` | `jumpTo` with a stale id |
+
+Notifications are never used for a successful action. A pin appearing in the gutter is the feedback.
+
+---
+
+## 10. Invariants
+
+| ID | Invariant |
+| :--- | :--- |
+| C1 | No command mutates state when `pinpoint.readOnly` is true. |
+| C2 | No command throws; all failures are caught by `guard()` and reported. |
+| C3 | `togglePin` never leaves two pins on one `(uri, line)` regardless of status. |
+| C4 | Every command that takes a `uri` validates it belongs to a workspace folder. |
+| C5 | Commands never write to storage synchronously; persistence is the scheduler's job. |
+| C6 | A note is at most 2000 characters; an empty value removes it and keeps the pin. |
+
+---
+
+## 11. Related
+
+- [Settings](settings.md) — every key these commands read
+- [Contributions](contributions.md) — where the commands are declared
+- [Internal API](internal-api.md) — the `PinManager` methods underneath
+- [Visual layer §5](../architecture/visual-layer.md#5-codelens) — the CodeLens that invokes `togglePin`
+- [Tree view §8](../architecture/treeview.md#8-commands-and-menus) — the menus that host the tree commands
