@@ -62,13 +62,17 @@ jobs:
         run: npx --yes markdownlint-cli2@0.13.0
 
   # Requires the SONAR_TOKEN repository secret.
-  # Optional repository variables: SONAR_PROJECT_KEY, SONAR_ORGANIZATION.
-  # The job is skipped when SONAR_TOKEN is not configured (for example on forks).
+  # SonarQube Cloud requires both sonar.projectKey and sonar.organization, so the
+  # defaults below are used when the matching repository variable is not set.
+  # Change them (or the SONAR_* repository variables) if your SonarCloud project
+  # is keyed differently. The job is skipped when SONAR_TOKEN is missing (forks).
   sonarqube:
     name: SonarQube Cloud
     runs-on: ubuntu-latest
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+      SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -81,15 +85,20 @@ jobs:
 
       - run: npm ci
 
+      - name: Check configuration
+        if: env.SONAR_TOKEN == ''
+        run: |
+          echo "::notice title=SonarQube skipped::SONAR_TOKEN is not set. Add the repository secret to enable the scan."
+
       - name: Scan
         if: env.SONAR_TOKEN != ''
-        uses: SonarSource/sonarqube-scan-action@v5
+        uses: SonarSource/sonarqube-scan-action@v6
         env:
           SONAR_TOKEN: ${{ env.SONAR_TOKEN }}
         with:
           args: >
-            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
-            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ env.SONAR_PROJECT_KEY }}
+            -Dsonar.organization=${{ env.SONAR_ORGANIZATION }}
             -Dsonar.sources=src
             -Dsonar.tests=src/test
             -Dsonar.exclusions=out/**,node_modules/**,.vscode-test/**,media/**
