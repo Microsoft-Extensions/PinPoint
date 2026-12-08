@@ -279,7 +279,7 @@ An empty tree with no explanation is indistinguishable from a broken extension.
 | Distinguishable icons | Three different silhouettes |
 | Keyboard navigation | Native tree behavior; every action also has a command with a keybinding or palette entry |
 | Tooltip as text | Pin details are plain text in Markdown, and user notes are escaped |
-| High contrast | Icons and theme-coloured icons follow the theme; no literal colours except the gutter pin assets |
+| High contrast | Codicons follow the theme; pin artwork has a dark and a light variant, the only literal colours |
 
 ---
 
@@ -296,3 +296,4 @@ An empty tree with no explanation is indistinguishable from a broken extension.
 | **TV-07** | Badge with 0, then 1, then 0 pins | Badge hidden, then `1`, then hidden again |
 | **TV-08** | Branch switch while the tree is expanded | Tree shows the new branch's pins; folder expansion preserved |
 | **TV-09** | Note containing `[x](command:...)` | Rendered as literal text in the tooltip; no command link |
+| **TV-10** | A pin removed between refresh and render | Placeholder row with `contextValue` `pinpoint.placeholder`, so no inline actions |

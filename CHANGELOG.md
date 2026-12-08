@@ -31,3 +31,7 @@ All notable user-visible changes to PinPoint are recorded here. The format follo
   decorations.
 - A slow branch lookup that finishes after a newer one can no longer switch pins to the old
   branch's profile.
+- Notes render at the end of the pinned line instead of before its code.
+- Pin icons use a dark-grey variant on light themes, where the light-grey artwork was hard to see.
+- A **Pins** row for a pin that was just removed no longer shows Remove and Edit buttons that do
+  nothing.

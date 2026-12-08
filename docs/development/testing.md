@@ -199,6 +199,7 @@ Implemented in `src/test/suite/codeLens.test.ts`, `src/test/suite/decoration.tes
 | UI-07 | Light, dark, and high-contrast legibility | **Manual** (with a source-guard unit test) |
 | UI-08 | 40 rapid keystrokes produce one render | Unit |
 | UI-09 | Assets resolve through `extensionUri` on a remote target | Unit |
+| UI-10 | Note renders at the end of the line | **Manual** (decorations cannot be read back through the API) |
 
 ### 5.5 Tree view — 9 tests
 
@@ -215,6 +216,7 @@ Implemented in `src/test/suite/treeView.test.ts`.
 | TV-07 | Badge hides at zero and shows the count | Integration |
 | TV-08 | Branch switch updates the tree without losing expansion | Integration |
 | TV-09 | A note containing a command link is escaped | Unit |
+| TV-10 | A row for a pin removed before refresh offers no actions | Integration |
 
 ### 5.6 Out of matrix
 

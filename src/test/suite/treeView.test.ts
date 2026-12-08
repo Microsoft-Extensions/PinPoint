@@ -109,7 +109,7 @@ function children(provider: PinTreeDataProvider, element?: PinNode): PinNode[] {
   return provider.getChildren(element);
 }
 
-suite('tree view (TV-01 … TV-09)', () => {
+suite('tree view (TV-01 … TV-10)', () => {
   suiteTeardown(async () => {
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
   });
@@ -209,11 +209,37 @@ suite('tree view (TV-01 … TV-09)', () => {
       assert.strictEqual(item.label, 'Line 8', 'line numbers are 1-indexed in the UI');
       assert.strictEqual(item.description, 'orphan me');
       assert.strictEqual(item.contextValue, 'pinpoint.pin.orphaned');
-      assert.ok(item.iconPath instanceof vscode.Uri);
-      assert.ok(item.iconPath.path.endsWith('pin-orphaned.svg'));
+      const icon = item.iconPath as { light: vscode.Uri; dark: vscode.Uri };
+      assert.ok(icon.dark.path.endsWith('pin-orphaned.svg'));
+      assert.ok(icon.light.path.endsWith('pin-orphaned-light.svg'));
       assert.ok(item.tooltip instanceof vscode.MarkdownString);
       const rendered = item.tooltip.value.replace(/&nbsp;/g, ' ');
       assert.ok(rendered.includes('orphaned — the line was removed'), rendered);
+    } finally {
+      manager.dispose();
+      provider.dispose();
+    }
+  });
+
+  test('TV-10: a row for a pin removed before the refresh offers no inline actions', () => {
+    const app = folder('app', 0);
+    const { manager, provider } = make([app]);
+    const uri = fileIn(app, 'src/a.ts');
+    try {
+      const created = manager.createPin(uri, 2, 'gone soon');
+      assert.ok(created.ok);
+      const pinNode = children(provider, children(provider)[0])[0];
+      manager.removePin(created.value.id);
+      const contextValue = provider.getTreeItem(pinNode).contextValue ?? '';
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const manifest = require('../../../package.json') as {
+        contributes: { menus: { 'view/item/context': { when: string }[] } };
+      };
+      for (const entry of manifest.contributes.menus['view/item/context']) {
+        const match = /viewItem =~ \/(.+)\/$/.exec(entry.when);
+        assert.ok(match, entry.when);
+        assert.ok(!new RegExp(match[1]).test(contextValue), `${entry.when} matches ${contextValue}`);
+      }
     } finally {
       manager.dispose();
       provider.dispose();
