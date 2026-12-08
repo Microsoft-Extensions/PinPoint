@@ -149,6 +149,8 @@ Detailed expected results are in [line tracking §11](../architecture/line-track
 | LT-11 | Pinned text moved beyond the radius | Unit |
 | LT-12 | Re-anchor target already occupied | Unit |
 | LT-13 | Same batch delivered twice | Unit |
+| LT-14 | Pinned line longer than the preview cap | Unit |
+| LT-15 | Version guard reset when a document reopens | Unit |
 
 ### 5.2 File system — 2 tests
 

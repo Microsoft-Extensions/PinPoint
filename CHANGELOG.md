@@ -18,3 +18,10 @@ All notable user-visible changes to PinPoint are recorded here. The format follo
 - Settings `pinpoint.showCodeLens`, `pinpoint.decorationStyle`, `pinpoint.debounceMs`, and
   `pinpoint.searchRadiusLines`.
 - Read-only mode when stored data was written by a newer version.
+
+### Fixed
+
+- Pins on lines longer than 200 characters are re-anchored after a move, undo, or branch switch
+  instead of being orphaned.
+- Edits to a file that was closed and reopened are tracked again instead of being ignored until its
+  version number caught up.
