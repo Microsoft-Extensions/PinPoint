@@ -7,7 +7,7 @@ and the order in which they start.
 **Status:** implemented for the core engine, visual layer, sidebar, commands and branch layer —
 `PinManager`, persistence, `LineTracker`, `ConfigStore`, `RenderScheduler`, `RenderMetrics`,
 `DecorationController`, `PinCodeLensProvider`, `PinTreeDataProvider`, `GitBranchResolver`,
-`FileSystemWatch`, `uriUtils`, and all six commands exist under `src/`. The only open items are the
+`FileSystemWatch`, `uriUtils`, and all seven commands exist under `src/`. The only open items are the
 manual gate checks recorded in the [roadmap](../roadmap/implementation-plan.md).
 
 This document is the entry point to the rest of the architecture set. Each component named here has a

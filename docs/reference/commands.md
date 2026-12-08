@@ -5,7 +5,7 @@ behavior, preconditions, and failure modes.
 **Audience:** User and contributor.
 **Source of truth:** this document for behavior; `src/commands/` and `package.json` for the
 implementation.
-**Status:** all six commands are registered in `src/commands/index.ts` and declared in `package.json`.
+**Status:** all seven commands are registered in `src/commands/index.ts` and declared in `package.json`.
 `pinpoint.removePin` and `pinpoint.revealFile` are hidden from the palette and reached from tree menus.
 
 Command IDs are copy-exact. They appear in `package.json`, in CodeLens and hover command links, and in
@@ -20,12 +20,13 @@ user keybindings; a rename is a breaking change requiring a `CHANGELOG` entry.
 | `pinpoint.togglePin` | PinPoint: Toggle Pin | `Ctrl+Alt+P` / `Cmd+Alt+P` | optional `[uri, line]` | Yes |
 | `pinpoint.jumpTo` | PinPoint: Jump to Pin | — | optional `[pinId]` or a pin tree node | Yes |
 | `pinpoint.setNote` | PinPoint: Set Note | — | optional `[pinId]` or a pin tree node | Yes |
+| `pinpoint.setTags` | PinPoint: Set Tags | — | optional `[pinId]` or a pin tree node | Yes |
 | `pinpoint.removePin` | PinPoint: Remove Pin | — | required `[pinId]` or a pin tree node | **No** (hidden) |
 | `pinpoint.revealFile` | PinPoint: Reveal File | — | required `[uri]` or a file/pin tree node | **No** (hidden) |
 | `pinpoint.refresh` | PinPoint: Refresh Pins | — | none | Yes |
 
 Tree menus pass the node object; the palette and tests pass a plain string. `pinIdFrom` and `uriFrom`
-accept either, so `pinpoint.jumpTo`, `pinpoint.setNote` and `pinpoint.removePin` work unchanged from a
+accept either, so `pinpoint.jumpTo`, `pinpoint.setNote`, `pinpoint.setTags` and `pinpoint.removePin` work unchanged from a
 menu, a CodeLens-style link, or a test.
 
 `removePin` and `revealFile` are hidden from the command palette because they require an argument
@@ -165,6 +166,31 @@ command link cannot become clickable.
 
 ---
 
+## 4a. `pinpoint.setTags`
+
+**Title:** PinPoint: Set Tags · **Keybinding:** none · **Arguments:** optional `[pinId]`
+
+```
+pinpoint.setTags(pinId?: string)
+```
+
+| Aspect | Contract |
+| :--- | :--- |
+| Target | Same as `pinpoint.setNote`: the given pin, else the pin on the cursor line |
+| Input | `showInputBox` pre-filled with the current tags joined by a comma and a space, placeholder `review, api` |
+| Parsing | `parseTags`: split on commas and whitespace, strip a leading `#`, lowercase, remove duplicates |
+| Empty result | Removes all tags; the pin itself is kept |
+| Cancelled input | No change |
+| Validation | At most 10 tags, each at most 32 characters, checked in `validateInput` and again in `PinManager.setTags`. Over-limit input is rejected, never truncated |
+| Effect | Fires `onDidChangePins(status)` so the tooltip updates; persistence is scheduled |
+| Read-only mode | Blocked |
+| Storage over budget | Blocked when adding tags; clearing them is always allowed |
+
+Tags are scoped to the active branch profile, like the pins that carry them
+([ADR-0007](../decisions/0007-user-editable-pin-tags.md)).
+
+---
+
 ## 5. `pinpoint.removePin`
 
 **Title:** PinPoint: Remove Pin · **Keybinding:** none · **Arguments:** `[pinId: string]`
@@ -244,10 +270,12 @@ Every user-visible message, with its exact text. Inserting a value is shown as `
 | Error | `PinPoint: <path> no longer exists.` | `jumpTo` / `revealFile` on a missing file |
 | Error | `PinPoint could not open <path>: <reason>` | The file exists but could not be opened (permissions, scheme) |
 | Info | `No pins in <branch>.` | `jumpTo` with an empty profile; `<branch>` is the comma-joined set of active branches, or `default` |
-| Info | `No pin on this line.` | `setNote` with no pin on the cursor line |
+| Info | `No pin on this line.` | `setNote` or `setTags` with no pin on the cursor line |
 | Error | `That pin no longer exists.` | `jumpTo` with a stale id |
 | Input validation | `A note is limited to 2000 characters.` | `setNote` input box, over the limit |
 | Input validation | `PinPoint storage is full. Remove unused pins to add a note.` | `setNote` input box, non-empty note over budget |
+| Input validation | `A pin can have at most 10 tags.` | `setTags` input box, too many tags |
+| Input validation | `Tags are at most 32 characters: "<tag>".` | `setTags` input box, a tag over the limit |
 
 Notifications are never used for a successful action. A pin appearing in the gutter is the feedback.
 

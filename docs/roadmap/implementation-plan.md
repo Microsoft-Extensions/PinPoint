@@ -164,7 +164,7 @@ later cleanup. Each is listed so it cannot be quietly dropped.
 | C2 | Read `.git/HEAD` through `vscode.workspace.fs`, not `fs/promises`; handle `.git` as a file | P4-01 | Done |
 | C3 | Branch keying is per folder, not one global active branch | P1-03, P4-04 | Done |
 | C4 | Detached HEAD resolves to `detached`, not `detached-<sha7>` | P4-02 | Done |
-| C5 | `column` and `tags` are reserved, not implemented; no UI promises them | P1-03 | Done |
+| C5 | `column` is reserved, not implemented; `tags` were reserved until [ADR-0007](../decisions/0007-user-editable-pin-tags.md) | P1-03 | Done |
 | C6 | Replace per-batch state snapshots with reconciliation from document text | P1-06 | Done |
 | C7 | Watch `.git/HEAD` but do not trust it; add focus and staleness fallbacks | P4-03 | Done |
 

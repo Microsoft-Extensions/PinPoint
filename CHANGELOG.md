@@ -18,6 +18,8 @@ All notable user-visible changes to PinPoint are recorded here. The format follo
 - Settings `pinpoint.showCodeLens`, `pinpoint.decorationStyle`, `pinpoint.debounceMs`, and
   `pinpoint.searchRadiusLines`.
 - Read-only mode when stored data was written by a newer version.
+- **PinPoint: Set Tags** (`pinpoint.setTags`) adds tags to a pin from the palette or the **Pins** view;
+  tags show in the pin tooltip.
 
 ### Fixed
 
