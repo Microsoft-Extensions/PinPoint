@@ -16,7 +16,7 @@
 | **A user** | [`../README.md`](../README.md) → [User guide](guides/user-guide.md) → [Troubleshooting](guides/troubleshooting.md) → [Known limitations](guides/known-limitations.md) |
 | **A contributor** | [`../README.md`](../README.md) → [Glossary](glossary.md) → [Architecture overview](architecture/overview.md) → [Setup](development/setup.md) → [Contributing](development/contributing.md) |
 | **Evaluating the design** | [Architecture overview](architecture/overview.md) → [Data model](architecture/data-model.md) → [Line tracking](architecture/line-tracking.md) → [Decision records](decisions/) → [Implementation plan](roadmap/implementation-plan.md) |
-| **Planning the work** | [Documentation suite plan](PinPoint%20Documentation%20Suite%20Plan.md) → [Implementation plan](roadmap/implementation-plan.md) |
+| **Planning the work** | [Implementation plan](roadmap/implementation-plan.md) |
 
 ---
 
@@ -40,6 +40,8 @@ says so — an explicitly planned process such as the release. There are no stub
 | [`../SECURITY.md`](../SECURITY.md) | Both | Written | Supported versions, private reporting, security scope |
 | [`../SUPPORT.md`](../SUPPORT.md) | User | Written | Where to ask questions vs. file bugs; required diagnostics |
 | [`../CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md) | Both | Written | Contributor Covenant v2.1 |
+| [`../AGENTS.md`](../AGENTS.md) | Contributor | Written | Instructions for AI coding agents: branch model, commands, hard rules, project skill index |
+| [`../CLAUDE.md`](../CLAUDE.md) | Contributor | Written | Claude Code entry point; imports `AGENTS.md` |
 
 ### Meta
 
@@ -47,8 +49,6 @@ says so — an explicitly planned process such as the release. There are no stub
 | :--- | :--- | :--- | :--- |
 | [`glossary.md`](glossary.md) | Both | Written | Normative definitions; `orphaned` vs `missing-file` |
 | [`assets/diagrams/README.md`](assets/diagrams/README.md) | Contributor | Written | Diagram placement policy; when an exported asset is allowed |
-| [`PinPoint Documentation Suite Plan.md`](PinPoint%20Documentation%20Suite%20Plan.md) | Contributor | Written | Phased plan for authoring this documentation set |
-| [`PinPoint Implementation Plan.md`](PinPoint%20Implementation%20Plan.md) | Contributor | Written | Phase-gated build plan: scaffold through release, with exit gates and demo scripts |
 | [`../docs/VS Code Line Pinning Extension Architecture and Implementation Plan.md`](VS%20Code%20Line%20Pinning%20Extension%20Architecture%20and%20Implementation%20Plan.md) | Contributor | Written | Retired blueprint; redirect map to the split documents |
 | [`archive/original-blueprint.md`](archive/original-blueprint.md) | Contributor | Archive | Historical blueprint, preserved verbatim; not authoritative |
 
@@ -110,5 +110,6 @@ says so — an explicitly planned process such as the release. There are no stub
 | [`../.github/ISSUE_TEMPLATE/feature_request.yml`](../.github/ISSUE_TEMPLATE/feature_request.yml) | User | Written | Feature request form |
 | [`../.github/PULL_REQUEST_TEMPLATE.md`](../.github/PULL_REQUEST_TEMPLATE.md) | Contributor | Written | PR checklist including "docs updated" |
 | [`../scripts/check-docs.mjs`](../scripts/check-docs.mjs) | Contributor | Written | Dependency-free checks: links, anchors, index, headers, terminology |
-| [`../.github/workflows/ci-implementation.yaml`](../.github/workflows/ci-implementation.yaml) | Contributor | Written | CI: lint, tests on three OSes, documentation structure and Markdown style, SonarQube, Semgrep |
+| [`../.github/workflows/ci-implementation.yaml`](../.github/workflows/ci-implementation.yaml) | Contributor | Written | CI: branch policy, lint, tests on three OSes, packaging, documentation structure and Markdown style, SonarQube, Semgrep |
+| [`../.github/workflows/release.yaml`](../.github/workflows/release.yaml) | Contributor | Written | On merge to `main`: package, publish to the Marketplace, tag, GitHub release |
 | [`../.markdownlint-cli2.jsonc`](../.markdownlint-cli2.jsonc) | Contributor | Written | Lint configuration and documented exemptions |

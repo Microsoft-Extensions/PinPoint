@@ -18,12 +18,7 @@ detached HEAD, debounced watchers with focus/staleness fallbacks), branch switch
 Remaining gate items are the manual themed-window check, the strict 200-pin measurement, the phase
 demos, and the three-OS CI run.
 
-The plan for writing the documentation is separate:
-[documentation suite plan](../PinPoint%20Documentation%20Suite%20Plan.md).
-
-This roadmap owns task IDs, per-task tests, and status. The phase boundaries, entry and exit gates, and
-demo scripts for executing it are in the
-[build plan](../PinPoint%20Implementation%20Plan.md).
+This roadmap owns task IDs, per-task tests, status, and phase gates.
 
 ---
 
@@ -206,7 +201,7 @@ A task is complete when all of the following hold:
 
 | Work | Where it is planned |
 | :--- | :--- |
-| Writing this documentation set | [Documentation suite plan](../PinPoint%20Documentation%20Suite%20Plan.md) |
+| Writing this documentation set | [Documentation index](../README.md) |
 | Test definitions and the harness | [testing](../development/testing.md) (documentation Phase 6) |
 | Publishing to the Marketplace | [release](../development/release.md) (documentation Phase 6) |
 
