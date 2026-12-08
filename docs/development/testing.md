@@ -20,7 +20,7 @@ Three layers, each proving something the others cannot.
 
 | Layer | Runs in | Proves | Cost |
 | :--- | :--- | :--- | :--- |
-| **Unit** | Plain Node, no VS Code | Arithmetic, parsing, selection rules, validation | Milliseconds |
+| **Unit** | The same VS Code test host; no editor, documents or files | Arithmetic, parsing, selection rules, validation | Milliseconds |
 | **Integration** | Extension Development Host | Real documents, real files, events, decorations, persistence | Seconds |
 | **Manual** | A human with themed editors and remote targets | Appearance, contrast, perceived latency, platform quirks | Minutes |
 
@@ -47,7 +47,7 @@ runner.
 | `src/test/runTest.ts` | Downloads/launches VS Code, passes the fixture root |
 | `src/test/suite/index.ts` | Mocha setup, globs `suite/**/*.test.js` and `unit/**/*.test.js` |
 | `src/test/suite/` | Integration tests (`lt`, `fs`, `br`, `ui`, `tv`, `commands`, `config`) |
-| `src/test/unit/` | Pure tests, run by the same Mocha process but with no host dependency |
+| `src/test/unit/` | Pure tests, run by the same Mocha process. Some modules under test import `vscode` values, so they still need the host |
 | `.vscode-test/` | Downloaded VS Code; gitignored |
 
 Integration tests run inside the host, so they are `.js` in `out/test/` after compilation. Unit tests
@@ -239,7 +239,7 @@ These suites back no single ID but guard behavior the matrix does not name:
 | `gitBranchResolver` pure helpers | 100% branch | Small, total functions |
 | Everything else | ≥ 80% statements | Floor, not a goal |
 
-Coverage is reported in CI but does not fail the build below the floor except for the two 100% targets.
+These are targets. Coverage is not measured yet: no coverage tool is configured in `package.json` or CI.
 Chasing a percentage with assertion-free tests is worse than a lower number with real ones.
 
 Not counted: `extension.ts` wiring, generated `out/`, and test files themselves.
@@ -301,60 +301,9 @@ practical to trigger manually.
 
 ## 8. CI
 
-```yaml
-name: ci-implementation
-on: [push, pull_request]
-
-permissions:
-  contents: read
-
-jobs:
-  lint:
-    name: ESLint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-
-  test:
-    name: Test (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        # Ubuntu only on feature PRs and dev; all three OSes for anything bound for main (releases).
-        os: ${{ fromJSON((github.base_ref == 'main' || github.ref == 'refs/heads/main') && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest"]') }}
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run compile
-      - name: Test (Linux)
-        if: runner.os == 'Linux'
-        run: xvfb-run -a npm test
-      - name: Test (Windows/macOS)
-        if: runner.os != 'Linux'
-        run: npm test
-
-  docs:
-    name: Docs
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-      - run: node scripts/check-docs.mjs
-      - run: npx --yes markdownlint-cli2@0.13.0
-```
+The workflow is [`ci-implementation.yaml`](../../.github/workflows/ci-implementation.yaml). It runs a
+branch-policy check, lint, the test matrix, packaging, the docs checks, and SonarQube Cloud and Semgrep
+scans. Actions are pinned to commit SHAs.
 
 | Decision | Reason |
 | :--- | :--- |
@@ -365,9 +314,7 @@ jobs:
 | No cache of `.vscode-test` initially | The download is fast enough; caching it is an optimization for later |
 | Docs in their own job | Documentation checks must not be able to fail the test matrix, or vice versa |
 
-The same workflow also runs a SonarQube Cloud scan and a Semgrep scan; both are quality jobs that do
-not gate the test matrix. The full file is
-[`ci-implementation.yaml`](../../.github/workflows/ci-implementation.yaml).
+The SonarQube Cloud and Semgrep scans are quality jobs that do not gate the test matrix.
 
 ---
 
