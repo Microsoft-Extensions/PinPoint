@@ -184,7 +184,9 @@ three jobs, in this order.
 ### 5.1 Job 1: resolve candidates
 
 For every candidate, search lines `[estimate - radius, estimate + radius]` clamped to the document,
-comparing `lineText.trim() === pin.textPreview`.
+comparing `lineText.trim() === pin.textPreview`. A preview that was cut short with `…` (lines over
+200 characters, or 100 under the size budget) matches a line that truncates to the same preview
+(**LT-14**).
 
 | Rule | Value |
 | :--- | :--- |
@@ -281,7 +283,7 @@ about what the text currently says.
 
 | Concern | Rule |
 | :--- | :--- |
-| Duplicate delivery | `lastProcessedVersion: Map<uri, number>`; a batch whose `document.version` is `<=` the stored value is ignored (**LT-13**). |
+| Duplicate delivery | `lastProcessedVersion: Map<uri, number>`; a batch whose `document.version` is `<=` the stored value is ignored (**LT-13**). The entry is dropped when the document opens or closes, because a reopened document restarts its version (**LT-15**). |
 | Change ordering | Sort ascending before analysis; never trust delivery order. |
 | Re-entrancy | Mapping and reconciliation are synchronous and read the document's line text through `doc.lineAt(n).text`; they never await. |
 | Exception during a batch | Log with URI, version, and change count; abandon the batch; keep the last known pin state. The next batch starts from the real document text, and reconciliation repairs positions. |
@@ -418,6 +420,8 @@ harness and naming convention are in [`development/testing.md`](../development/t
 | **LT-11** | Move pinned text beyond the search radius | `orphaned`, not silently relocated |
 | **LT-12** | Re-anchor target already holds an active pin | Moving pin becomes `orphaned`; neither is deleted |
 | **LT-13** | Deliver the same batch twice | Second delivery is a no-op |
+| **LT-14** | Move or reload a pinned line longer than 200 characters | Re-anchored like a short line |
+| **LT-15** | Close a document, reopen it, then edit | The first edit after reopening is applied |
 
 ---
 
