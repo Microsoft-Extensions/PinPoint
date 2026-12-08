@@ -314,7 +314,7 @@ export class DecorationController implements vscode.Disposable {
       );
       editor.setDecorations(
         this.types.noteSuffix,
-        plan.notes.map((item) => this.noteOption(item, hoverFor(item))),
+        plan.notes.map((item) => this.noteOption(item, editor.document.lineAt(item.line).range.end, hoverFor(item))),
       );
       // The hollow active-line hint sits on the cursor line when that line has no pin;
       // only the active editor shows one (visual layer §4).
@@ -365,9 +365,14 @@ export class DecorationController implements vscode.Disposable {
     };
   }
 
-  private noteOption(item: PlannedNote, hover: vscode.MarkdownString): vscode.DecorationOptions {
+  /** `after` text renders at the range end, so the range sits at the end of the line. */
+  private noteOption(
+    item: PlannedNote,
+    lineEnd: vscode.Position,
+    hover: vscode.MarkdownString,
+  ): vscode.DecorationOptions {
     return {
-      range: new vscode.Range(item.line, 0, item.line, 0),
+      range: new vscode.Range(lineEnd, lineEnd),
       renderOptions: {
         after: { contentText: item.text, fontStyle: 'italic' },
       },
@@ -381,11 +386,13 @@ export class DecorationController implements vscode.Disposable {
     return {
       gutterActive: vscode.window.createTextEditorDecorationType({
         gutterIconPath: media('pin-solid.svg'),
+        light: { gutterIconPath: media('pin-solid-light.svg') },
         gutterIconSize: 'contain',
         rangeBehavior: vscode.DecorationRangeBehavior.ClosedClosed,
       }),
       gutterOrphaned: vscode.window.createTextEditorDecorationType({
         gutterIconPath: media('pin-orphaned.svg'),
+        light: { gutterIconPath: media('pin-orphaned-light.svg') },
         gutterIconSize: 'contain',
         rangeBehavior: vscode.DecorationRangeBehavior.ClosedClosed,
       }),
@@ -406,6 +413,7 @@ export class DecorationController implements vscode.Disposable {
       }),
       activeHint: vscode.window.createTextEditorDecorationType({
         gutterIconPath: media('pin-outline.svg'),
+        light: { gutterIconPath: media('pin-outline-light.svg') },
         gutterIconSize: 'contain',
         rangeBehavior: vscode.DecorationRangeBehavior.ClosedClosed,
       }),

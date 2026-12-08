@@ -32,6 +32,11 @@ export const PIN_DESCRIPTION_LIMIT = 60;
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 /** Numeric, case-insensitive path order so `file2.ts` sorts before `file10.ts` (tree view §5). */
+/** Grey artwork is too faint on light themes, so each icon ships a dark-grey light variant. */
+function pinIcon(extensionUri: vscode.Uri, name: string): { light: vscode.Uri; dark: vscode.Uri } {
+  return { light: mediaUri(extensionUri, `${name}-light.svg`), dark: mediaUri(extensionUri, `${name}.svg`) };
+}
+
 export function comparePaths(a: string, b: string): number {
   return collator.compare(a, b);
 }
@@ -409,7 +414,7 @@ export class PinTreeDataProvider implements vscode.TreeDataProvider<PinNode>, vs
       // The pin was removed between the refresh and this call; the next refresh drops the row.
       const item = new vscode.TreeItem('Pin no longer exists', vscode.TreeItemCollapsibleState.None);
       item.id = `pinpoint.pin:${node.pinId}`;
-      item.contextValue = 'pinpoint.pin.removed';
+      item.contextValue = 'pinpoint.placeholder'; // outside the pinpoint.pin.* menu regex: no actions
       return item;
     }
     const item = new vscode.TreeItem(`Line ${pin.line + 1}`, vscode.TreeItemCollapsibleState.None);
@@ -418,7 +423,7 @@ export class PinTreeDataProvider implements vscode.TreeDataProvider<PinNode>, vs
     item.iconPath =
       pin.status === 'missing-file'
         ? new vscode.ThemeIcon('warning', new vscode.ThemeColor('editorWarning.foreground'))
-        : mediaUri(this.deps.extensionUri, pin.status === 'active' ? 'pin-solid.svg' : 'pin-orphaned.svg');
+        : pinIcon(this.deps.extensionUri, pin.status === 'active' ? 'pin-solid' : 'pin-orphaned');
     item.resourceUri = vscode.Uri.parse(pin.uri, true);
     item.contextValue = `pinpoint.pin.${pin.status}`;
     item.command = {

@@ -78,11 +78,13 @@ typed at its edge, which makes the highlight creep while the user types at a pin
 | `missing-file` | — | one range in the file's last known location | — | — |
 
 Per-pin variation is expressed through `DecorationOptions.renderOptions`, not by creating new types.
-The note text is per-range:
+The note text is per-range. `after` content renders at the end of the range, so the range is the empty
+range at the end of the line (**UI-10**):
 
 ```typescript
+const end = document.lineAt(line).range.end;
 const options: vscode.DecorationOptions = {
-  range: new vscode.Range(line, 0, line, 0),
+  range: new vscode.Range(end, end),
   renderOptions: pin.note
     ? { after: { contentText: `  ${pin.note}`, fontStyle: 'italic' } }
     : undefined,
@@ -108,10 +110,11 @@ Rules for the artwork:
 
 - **Single `<path>`, no gradients, no text, no embedded raster.** The icon is rasterized at multiple
   DPI levels; strokes below 1 px disappear at 1×.
-- **Fill is a neutral `#C5C5C5`.** Gutter icons are rendered as images and do **not** inherit editor
-  theme colours; `currentColor` does not resolve. `#C5C5C5` is legible on the default dark and light
-  themes. Theme-specific icon variants are out of scope for v1 and recorded in
-  [known limitations](../guides/known-limitations.md) as a cosmetic gap.
+- **Two fills: `#C5C5C5` for dark themes, `#424242` for light themes.** Gutter icons are rendered as
+  images and do **not** inherit editor theme colours; `currentColor` does not resolve. `#C5C5C5` is
+  about 1.7:1 on white, so every icon ships a `-light.svg` variant, wired through the decoration
+  type's `light` options and the tree item's `{ light, dark }` icon path. High-contrast light themes
+  use the light variant.
 - The three pin icons must be distinguishable **by silhouette alone** at 16 px: filled, hollow, and
   cut. A user who cannot distinguish the colours must still see which pins are stranded.
 
@@ -295,7 +298,7 @@ without any editor visual noise, and for screenshots.
 | Line background | Always a `ThemeColor`, never a literal `rgba(...)`. A hard-coded tint that reads well on a dark theme is invisible on a light one, and vice versa. |
 | Note text | `editorCodeLens.foreground` — muted but guaranteed contrast. |
 | Overview ruler | `editor.findMatchHighlightBackground` at `OverviewRulerLane.Center`. |
-| Gutter icons | Static `#C5C5C5`; cannot be themed (see §3). |
+| Gutter icons | `#C5C5C5` on dark themes, `#424242` on light themes, via `-light.svg` variants (see §3). |
 | Colour as signal | Never the sole carrier of status. Shape (solid/hollow/cut) and tree text carry it too. |
 
 High-contrast themes: decorations inherit the theme's forced colours for background and text;
@@ -353,3 +356,4 @@ storage budget ([data model §5](data-model.md#5-storage-budget)).
 | **UI-07** | Switch to a light theme | Highlight and note remain legible; gutter icons remain visible |
 | **UI-08** | Type 40 characters rapidly | At most one decoration render per debounce window for that document |
 | **UI-09** | Worktree opened remotely | `media/*.svg` resolve through `extensionUri`, not `fsPath` |
+| **UI-10** | Add a note to a pinned line | The note renders after the line's code, not before it |
