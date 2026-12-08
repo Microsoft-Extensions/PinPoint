@@ -117,6 +117,72 @@ suite('PinManager persistence', () => {
     manager.dispose();
   });
 
+  test('a corrupt blob whose backup fails is never overwritten', async () => {
+    const storage = new FakeMemento();
+    const corrupt = { version: 'nope', folders: {} };
+    storage.data.set(STATE_KEY, corrupt);
+    const update = storage.update.bind(storage);
+    storage.update = (key, value) =>
+      key.startsWith(`${STATE_KEY}.backup.`) ? Promise.reject(new Error('disk full')) : update(key, value);
+    const manager = make(storage);
+    manager.createPin(fileUri, 1, 'a');
+    await manager.flush();
+    assert.deepStrictEqual(storage.data.get(STATE_KEY), corrupt);
+    manager.dispose();
+  });
+
+  test('changes made during an in-flight write are written afterwards', async () => {
+    const storage = new FakeMemento();
+    const update = storage.update.bind(storage);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let first = true;
+    storage.update = (key, value) => {
+      const done = update(key, value);
+      if (!first) {
+        return done;
+      }
+      first = false;
+      return gate.then(() => done);
+    };
+    const manager = make(storage, 10_000);
+    manager.createPin(fileUri, 1, 'a');
+    const writing = manager.flush();
+    manager.createPin(fileUri, 2, 'b');
+    const second = manager.flush();
+    release();
+    await Promise.all([writing, second]);
+    const saved = storage.data.get(STATE_KEY) as { folders: Record<string, { pins: { default: unknown[] } }> };
+    assert.strictEqual(saved.folders[rootKey].pins.default.length, 2);
+    manager.dispose();
+  });
+
+  test('a failing store is retried a bounded number of times and flush still resolves', async () => {
+    const storage = new FakeMemento();
+    storage.update = () => {
+      storage.updates++;
+      return Promise.reject(new Error('quota'));
+    };
+    const manager = make(storage, 5);
+    manager.createPin(fileUri, 1, 'a');
+    await manager.flush();
+    await waitFor(() => storage.updates >= 4);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.strictEqual(storage.updates, 4, 'one write plus three retries');
+    manager.dispose();
+  });
+
+  test('stored previews are normalised on load', () => {
+    const storage = new FakeMemento();
+    storage.data.set(STATE_KEY, {
+      version: STATE_VERSION,
+      folders: { [rootKey]: { activeBranch: 'default', pins: { default: [rawPin({ textPreview: 'y'.repeat(300) })] } } },
+    });
+    const manager = make(storage);
+    assert.strictEqual(manager.pinsForDocument(fileUri)[0].textPreview.length, 200);
+    manager.dispose();
+  });
+
   test('validation repairs bad pins and keeps the rest', () => {
     const storage = new FakeMemento();
     storage.data.set(STATE_KEY, {

@@ -57,7 +57,8 @@ Runs once per folder at activation, then only on an invalidation trigger (§4).
 ```
 1. gitUri = Uri.joinPath(folder.uri, '.git')
 2. stat(gitUri)
-     throws / not found        -> DEFAULT, reason "no-git"
+     not found                 -> DEFAULT, reason "no-git"
+     any other error           -> keep the last branch, reason "read-error"
      FileType.Directory        -> headUri = Uri.joinPath(gitUri, 'HEAD')
      FileType.File             -> read gitUri, parse "gitdir: <path>"  (worktree or submodule)
                                   resolve <path> relative to folder.uri
@@ -96,8 +97,11 @@ export async function resolveBranch(
   let stat: vscode.FileStat;
   try {
     stat = await vscode.workspace.fs.stat(gitUri);
-  } catch {
-    return { branch: DEFAULT, reason: 'no-git' };
+  } catch (err) {
+    if (isNotFound(err)) {
+      return { branch: DEFAULT, reason: 'no-git' };
+    }
+    return { branch: DEFAULT, reason: 'read-error' }; // caller keeps the last branch
   }
 
   let headUri: vscode.Uri;
@@ -303,7 +307,7 @@ the same thing.**
 | `.git` is a file without a `gitdir:` line | `default`, reason `bad-gitfile` | Cache `default` |
 | `HEAD` deleted mid-batch | Keep the last known branch; watcher will fire again | Do not cache |
 | `HEAD` contains an unrecognized value | `default`, reason `unparseable-head` | Cache `default` |
-| Remote/virtual FS where `.git` cannot be stat-ed | `default`, reason `no-git` | Cache `default`; documented limitation |
+| Remote/virtual FS where `.git` cannot be stat-ed | Not found: `default`, reason `no-git`. Any other error: reason `read-error` | `no-git` caches `default`; `read-error` keeps the last branch and is not cached |
 | Timeout reading `HEAD` (> 2 s) | Keep the last known branch; log | Do not cache |
 
 Falling back to `default` on a transient read error would move the user's pins to an empty profile and
@@ -386,7 +390,7 @@ It never executes `git`. It never writes into `.git`.
 
 **Arbitrary-path consideration.** A malicious repository can set `gitdir:` to any path, including one
 outside the workspace, causing PinPoint to read a file named `HEAD` there. The exposure is bounded by
-design: only the last path segment `HEAD` is read, only 4 KiB of it is consumed by the name parser,
+design: only the last path segment `HEAD` is read, the whole file is read (a `HEAD` is one short line),
 nothing is executed, and the content is used solely as a storage key and a tree label. Path length and
 `..`-depth caps (§3.6) keep resolution from walking the file system. A resolved branch name is
 validated before storage, so it cannot inject control characters into the tree.

@@ -21,5 +21,13 @@ All notable user-visible changes to PinPoint are recorded here. The format follo
 
 ### Fixed
 
+- Pins on lines longer than 200 characters are re-anchored after a move, undo, or branch switch
+  instead of being orphaned.
+- Edits to a file that was closed and reopened are tracked again instead of being ignored until its
+  version number caught up.
+- Pins changed while a save was in progress are saved too, and a failed save is retried.
+- A corrupt pin store is never overwritten unless its backup copy was written first.
+- Removing a workspace folder updates the **Pins** view's empty state and hides that folder's
+  decorations.
 - A slow branch lookup that finishes after a newer one can no longer switch pins to the old
   branch's profile.
