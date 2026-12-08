@@ -18,7 +18,7 @@ Source of truth: `docs/development/release.md`. Only `main` publishes; every mer
 
 ## Steps
 
-1. `dev` is green on all three CI platforms.
+1. `dev` is green. The release PR into `main` runs the tests on Ubuntu, Windows, and macOS; all three must pass.
 2. Branch and bump:
 
    ```bash

@@ -324,7 +324,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Ubuntu only on feature PRs and dev; all three OSes for anything bound for main (releases).
+        os: ${{ fromJSON((github.base_ref == 'main' || github.ref == 'refs/heads/main') && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -355,7 +356,7 @@ jobs:
 
 | Decision | Reason |
 | :--- | :--- |
-| Three operating systems | Path separators, file watching, and case sensitivity differ; BR-05 fails only on Windows if the URI normalization is wrong |
+| Three operating systems for `main` | Path separators, file watching, and case sensitivity differ; BR-05 fails only on Windows if the URI normalization is wrong. Feature PRs and `dev` run Ubuntu only for fast feedback; the release PR into `main` runs all three, so a platform bug blocks the release, not every PR |
 | `fail-fast: false` | One platform's quirk must not hide the others |
 | `npm ci` | Reproducible; `npm install` can mutate the lockfile |
 | Lint in its own job on Linux | It does not depend on the OS matrix, and running it once shortens feedback |

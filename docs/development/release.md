@@ -34,7 +34,7 @@ matching heading in the same commit.
 
 Run in order. Do not skip 3 or 7.
 
-1. **`dev` is green** on all three CI platforms. Releases reach `main` only by a pull request
+1. **`dev` is green**, and the release PR into `main` passes on all three CI platforms (feature PRs run Ubuntu only). Releases reach `main` only by a pull request
    from `dev` (or `hotfix/*`); the merge runs `.github/workflows/release.yaml`, which packages,
    publishes the same `.vsix`, tags `v<version>` and creates the GitHub release. It publishes only when
    the `VSCE_PAT` secret is set on the `marketplace` environment and `publisher` is not `OWNER`, and
