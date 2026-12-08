@@ -226,8 +226,8 @@ the view's title bar and remains available from the command palette.
 | `pinpoint.readOnly` | `boolean` | Stored state has a newer major version; all mutations are refused |
 | `pinpoint.hasPins` | `boolean` | The active profile contains at least one pin; used to enable palette entries |
 
-Both are set with `setContext` and updated on `onDidChangePins` and on activation. They are reset in
-`deactivate()`.
+Both are set with `setContext` and updated on `onDidChangePins` and on activation. They are reset when
+the command registrations are disposed, during extension shutdown.
 
 ---
 
