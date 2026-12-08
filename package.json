@@ -5,6 +5,7 @@
   "version": "0.0.0",
   "publisher": "OWNER",
   "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/Microsoft-Extensions/PinPoint.git" },
   "engines": { "vscode": "^1.85.0" },
   "categories": ["Other"],
   "keywords": ["pins", "bookmarks", "line", "todo", "git", "branch"],

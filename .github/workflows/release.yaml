@@ -1,0 +1,97 @@
+name: release
+
+# Every merge into main is a release candidate. A version is published once:
+# if the tag v<version> already exists, the run does nothing.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Package and publish
+    runs-on: ubuntu-latest
+    # Add required reviewers to this environment to gate every Marketplace publish.
+    environment: marketplace
+    permissions:
+      contents: write
+    env:
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Read version
+        id: meta
+        run: |
+          version=$(node -p "require('./package.json').version")
+          publisher=$(node -p "require('./package.json').publisher")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "publisher=$publisher" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "::notice title=Release skipped::v$version is already tagged. Bump the version in package.json to release."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v5
+        if: steps.meta.outputs.skip != 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - if: steps.meta.outputs.skip != 'true'
+        run: npm ci
+
+      - if: steps.meta.outputs.skip != 'true'
+        run: npm run lint
+
+      # The artifact that is uploaded is the artifact that is published (docs/development/release.md §4.1).
+      - name: Package
+        if: steps.meta.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: npx vsce package --out "pinpoint-$VERSION.vsix"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.meta.outputs.skip != 'true'
+        with:
+          name: pinpoint-${{ steps.meta.outputs.version }}
+          path: pinpoint-${{ steps.meta.outputs.version }}.vsix
+
+      - name: Check publish configuration
+        id: gate
+        if: steps.meta.outputs.skip != 'true'
+        env:
+          PUBLISHER: ${{ steps.meta.outputs.publisher }}
+        run: |
+          if [ -z "$VSCE_PAT" ]; then
+            echo "::notice title=Publish skipped::VSCE_PAT secret is not set on the marketplace environment."
+          elif [ "$PUBLISHER" = "OWNER" ]; then
+            echo "::notice title=Publish skipped::package.json publisher is still the OWNER placeholder."
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish to Marketplace
+        if: steps.gate.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: npx vsce publish --packagePath "pinpoint-$VERSION.vsix"
+
+      # Tag only after a successful publish, so a skipped publish can be retried by re-running.
+      - name: Tag and create GitHub release
+        if: steps.gate.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          gh release create "v$VERSION" "pinpoint-$VERSION.vsix" \
+            --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes

@@ -34,7 +34,11 @@ matching heading in the same commit.
 
 Run in order. Do not skip 3 or 7.
 
-1. **`main` is green** on all three CI platforms.
+1. **`development` is green** on all three CI platforms. Releases reach `main` only by a pull request
+   from `development` (or `hotfix/*`); the merge runs `.github/workflows/release.yaml`, which packages,
+   publishes the same `.vsix`, tags `v<version>` and creates the GitHub release. It publishes only when
+   the `VSCE_PAT` secret is set on the `marketplace` environment and `publisher` is not `OWNER`, and
+   skips a version that is already tagged.
 2. **Docs are current** — the behavior you are shipping matches its document. If the PR changed
    behavior, the doc changed in that PR.
 3. **Manual QA** from [testing §7](testing.md#7-manual-qa-checklist) on a packaged build, not the
