@@ -14,14 +14,14 @@ runtime dependencies**, built to `out/` with `tsc`. Published to the Visual Stud
 
 | Branch | Purpose | Who writes to it |
 | :--- | :--- | :--- |
-| `main` | Released code only. Every merge publishes to the Marketplace | PR from `development` (or `hotfix/*`) only |
-| `development` | Integration branch; always green | PRs from feature branches |
+| `main` | Released code only. Every merge publishes to the Marketplace | PR from `dev` (or `hotfix/*`) only |
+| `dev` | Integration branch; always green | PRs from feature branches |
 | `feat/…`, `fix/…`, `docs/…`, `chore/…`, `p<N>-<NN>-…` | One concern each | You |
 
-- Branch from `development`, open the PR against `development`.
-- **Never commit or push directly to `main` or `development`.** Never open a PR from a feature branch
+- Branch from `dev`, open the PR against `dev`.
+- **Never commit or push directly to `main` or `dev`.** Never open a PR from a feature branch
   into `main`; CI rejects it.
-- A release is a PR `development → main` with a version bump; see the `pinpoint-release` skill.
+- A release is a PR `dev → main` with a version bump; see the `pinpoint-release` skill.
 
 ## Commands
 
@@ -59,7 +59,7 @@ Full conventions: [contributing](docs/development/contributing.md). Architecture
 
 1. Read the spec for the area you touch (`docs/architecture/*`, `docs/reference/*`) and the
    [decision log](docs/decisions/README.md). Do not re-open a settled decision silently.
-2. Branch from `development`.
+2. Branch from `dev`.
 3. Write or extend a test with a stable ID (`LT-`, `FS-`, `BR-`, `UI-`, `TV-`, …) — failing first for a
    bug.
 4. Make the smallest change that passes. One logical change per commit:
@@ -76,8 +76,8 @@ use this index and open the matching file when the task fits.
 
 | Skill | Use when |
 | :--- | :--- |
-| [`pinpoint-feature`](.claude/skills/pinpoint-feature/SKILL.md) | Starting any feature or fix: branch, spec, test, docs, PR to `development` |
+| [`pinpoint-feature`](.claude/skills/pinpoint-feature/SKILL.md) | Starting any feature or fix: branch, spec, test, docs, PR to `dev` |
 | [`pinpoint-command-or-setting`](.claude/skills/pinpoint-command-or-setting/SKILL.md) | Adding or changing a command, menu, keybinding, or `pinpoint.*` setting |
 | [`pinpoint-testing`](.claude/skills/pinpoint-testing/SKILL.md) | Writing, running, or debugging unit and integration tests |
 | [`pinpoint-docs`](.claude/skills/pinpoint-docs/SKILL.md) | Editing anything under `docs/`, root Markdown, or writing an ADR |
-| [`pinpoint-release`](.claude/skills/pinpoint-release/SKILL.md) | Cutting a release: `development → main`, version bump, Marketplace publish |
+| [`pinpoint-release`](.claude/skills/pinpoint-release/SKILL.md) | Cutting a release: `dev → main`, version bump, Marketplace publish |

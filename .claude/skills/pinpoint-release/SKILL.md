@@ -1,6 +1,6 @@
 ---
 name: pinpoint-release
-description: Cut a PinPoint release to the Visual Studio Marketplace - semver bump rules, CHANGELOG, release branch from development, PR into main, and what the release workflow does after merge (package, publish the same .vsix, tag, GitHub release). Use when asked to release, publish, bump the version, or merge development into main.
+description: Cut a PinPoint release to the Visual Studio Marketplace - semver bump rules, CHANGELOG, release branch from dev, PR into main, and what the release workflow does after merge (package, publish the same .vsix, tag, GitHub release). Use when asked to release, publish, bump the version, or merge dev into main.
 ---
 
 # PinPoint release
@@ -18,11 +18,11 @@ Source of truth: `docs/development/release.md`. Only `main` publishes; every mer
 
 ## Steps
 
-1. `development` is green on all three CI platforms.
+1. `dev` is green on all three CI platforms.
 2. Branch and bump:
 
    ```bash
-   git switch development && git pull --ff-only
+   git switch dev && git pull --ff-only
    git switch -c release/<x.y.z>
    npm version <patch|minor|major> --no-git-tag-version
    ```
@@ -38,19 +38,19 @@ Source of truth: `docs/development/release.md`. Only `main` publishes; every mer
    No `src/`, `.map`, or `node_modules/` entries; `media/*.svg` and `out/extension.js` present; well
    under 1 MB. Smoke-test the `.vsix` in a clean profile (`release.md` §3.3) and run the manual QA in
    `testing.md` §7.
-5. PR `release/<x.y.z>` into `development`, merge, then PR `development` into `main` and merge it with
-   a **merge commit** — never squash or rebase, or `main` gains commits `development` lacks and the next
+5. PR `release/<x.y.z>` into `dev`, merge, then PR `dev` into `main` and merge it with
+   a **merge commit** — never squash or rebase, or `main` gains commits `dev` lacks and the next
    release PR conflicts.
 6. After the merge, `.github/workflows/release.yaml` packages, publishes that exact `.vsix`, tags
    `v<x.y.z>`, and creates the GitHub release. It needs the `VSCE_PAT` secret, a real `publisher` in
    `package.json` (not `OWNER`), and approval on the `marketplace` environment.
 7. Verify on the Marketplace (`release.md` §5). No back-merge is needed, because `main` only receives
-   merge commits from `development` (hotfixes excepted, below).
+   merge commits from `dev` (hotfixes excepted, below).
 
 ## Hotfix
 
 Branch `hotfix/<topic>` from `main`, fix with a patch bump, PR into `main`, then merge `main` back into
-`development`.
+`dev`.
 
 ## Never
 

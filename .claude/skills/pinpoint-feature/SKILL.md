@@ -1,6 +1,6 @@
 ---
 name: pinpoint-feature
-description: End-to-end workflow for a PinPoint feature or bug fix - branch from development, read the spec and decision log, write an ID'd test first, make the smallest change, update docs and CHANGELOG, verify, and open a PR into development. Use at the start of any code change in this repository.
+description: End-to-end workflow for a PinPoint feature or bug fix - branch from dev, read the spec and decision log, write an ID'd test first, make the smallest change, update docs and CHANGELOG, verify, and open a PR into dev. Use at the start of any code change in this repository.
 ---
 
 # PinPoint feature workflow
@@ -10,11 +10,11 @@ Follow the steps in order. Paths are relative to the repository root.
 ## 1. Branch
 
 ```bash
-git switch development && git pull --ff-only
+git switch dev && git pull --ff-only
 git switch -c feat/<topic>        # or fix/<topic>, docs/<topic>, chore/<topic>, p<N>-<NN>-<topic>
 ```
 
-Never work on `main` or `development` directly.
+Never work on `main` or `dev` directly.
 
 ## 2. Read before writing
 
@@ -67,7 +67,7 @@ All must pass. A test failing on one OS is a real bug; do not skip it.
 
 ```bash
 git push -u origin HEAD
-gh pr create --base development --fill
+gh pr create --base dev --fill
 ```
 
 Fill in `.github/PULL_REQUEST_TEMPLATE.md`: user-visible effect, test IDs covered, docs touched,
