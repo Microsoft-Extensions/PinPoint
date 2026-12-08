@@ -13,7 +13,8 @@ function findTests(dir: string): string[] {
 }
 
 export function run(): Promise<void> {
-  const mocha = new Mocha({ ui: 'tdd', color: true, timeout: 20000 });
+  const grep = process.env.PINPOINT_TEST_GREP;
+  const mocha = new Mocha({ ui: 'tdd', color: true, timeout: 20000, ...(grep ? { grep } : {}) });
   const roots = [path.resolve(__dirname), path.resolve(__dirname, '../unit')];
   for (const root of roots) {
     findTests(root).forEach((file) => mocha.addFile(file));

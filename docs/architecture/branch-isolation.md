@@ -5,7 +5,7 @@ Git extension, how it notices a change, and what it does when the answer is unav
 **Audience:** Contributor.
 **Source of truth:** this document for behavior; `src/gitBranchResolver.ts` for the implementation.
 **Status:** implemented — `GitBranchResolver` resolves `.git/HEAD` through `workspace.fs`, validates
-names, watches for changes with debounce, and falls back on focus and staleness. `BR-01`–`BR-10` are
+names, watches for changes with debounce, and falls back on focus and staleness. `BR-01`–`BR-12` are
 covered by `src/test/suite/branchResolver.test.ts` and `src/test/unit/branchResolver.test.ts`. The
 switch-window rule and `reconcileDocument` are covered in `src/test/suite/lt.integration.test.ts`.
 
@@ -261,8 +261,12 @@ cache: Map<folderUri, { branch, gitDir, resolvedAt }>
   resolution of the same branch is silent; the tree must not rebuild on every focus change.
 - A `read-error` is never cached: the previous branch is kept and no event fires, so a transient
   failure cannot look like a profile switch.
-- `isPending(folderUri)` is true from the watcher event until the debounced resolution finishes. The
-  line tracker uses it to drop the checkout's document reloads (§6.1).
+- `isPending(folderUri)` is true from the watcher event until the debounced resolution finishes, and
+  stays true while a newer event has re-armed the debounce. The line tracker uses it to drop the
+  checkout's document reloads (§6.1).
+- Reads can overlap (focus, watcher, command). Each read takes a per-folder generation number; a read
+  that finishes after a newer one started, or after its folder was removed, is discarded (**BR-11**,
+  **BR-12**).
 - `PinManager` reacts by switching `activeBranch` for that folder and emitting a **bulk** pin change:
   the visible pin set is replaced, not edited.
 
@@ -356,6 +360,8 @@ desynchronise a profile from a document share one implementation.
 | **BR-08** | `.git` exists but `HEAD` is unreadable | Last known branch retained; no event emitted; warning logged |
 | **BR-09** | Branch names with `/`, unicode, and a trailing newline in `HEAD` | Name preserved exactly, newline trimmed |
 | **BR-10** | Branch switched while the folder's pins are empty | `activeBranch` updates; no empty bucket is persisted |
+| **BR-11** | A slow read finishes after a newer read | The newer answer stays; only it emits |
+| **BR-12** | A read finishes after its folder was removed | Nothing is cached and nothing emits |
 
 ---
 
