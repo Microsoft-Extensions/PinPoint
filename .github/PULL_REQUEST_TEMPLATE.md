@@ -19,7 +19,9 @@
 - [ ] The change matches the conventions in
       [`docs/development/contributing.md`](docs/development/contributing.md).
 - [ ] Tests added or updated. Test IDs covered:
-- [ ] Documentation updated in this PR wherever behavior changed.- [ ] Every new or renamed `docs/` file is listed in
+- [ ] Base branch is `development` (only releases and `hotfix/*` target `main`).
+- [ ] Documentation updated in this PR wherever behavior changed.
+- [ ] Every new or renamed `docs/` file is listed in
       [`docs/README.md`](docs/README.md).
 - [ ] [`CHANGELOG.md`](CHANGELOG.md) updated under `Unreleased` for user-visible changes.
 - [ ] No new runtime dependency was added to `package.json`.

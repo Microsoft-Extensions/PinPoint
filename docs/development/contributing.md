@@ -162,6 +162,15 @@ Rules:
 
 ## 7. Branches
 
+| Branch | Role |
+| :--- | :--- |
+| `main` | Released code only. Every merge runs the [release workflow](release.md) and publishes to the Marketplace |
+| `development` | Integration branch. All work branches from it and merges back by pull request |
+| `hotfix/<topic>` | Urgent fix branched from `main`; merged into `main`, then `main` is merged into `development` |
+
+Nobody commits directly to `main` or `development`. CI rejects a pull request into `main` unless it comes
+from `development` or `hotfix/*`.
+
 ```
 p1-05-line-tracker        # implementation task
 fix/orphan-merge          # a defect
@@ -176,6 +185,7 @@ Prefix with the task ID when one exists, so the branch, the roadmap row, and the
 
 | Guideline | Detail |
 | :--- | :--- |
+| Base branch | `development`. Only releases and hotfixes target `main` |
 | Size | Under ~400 changed lines. Split behavior changes from refactors |
 | One concern | A PR that renames files and changes behavior cannot be reviewed |
 | Description | What the user sees, and why. Link the task and the spec |

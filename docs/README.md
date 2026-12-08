@@ -40,6 +40,8 @@ says so — an explicitly planned process such as the release. There are no stub
 | [`../SECURITY.md`](../SECURITY.md) | Both | Written | Supported versions, private reporting, security scope |
 | [`../SUPPORT.md`](../SUPPORT.md) | User | Written | Where to ask questions vs. file bugs; required diagnostics |
 | [`../CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md) | Both | Written | Contributor Covenant v2.1 |
+| [`../AGENTS.md`](../AGENTS.md) | Contributor | Written | Instructions for AI coding agents: branch model, commands, hard rules, project skill index |
+| [`../CLAUDE.md`](../CLAUDE.md) | Contributor | Written | Claude Code entry point; imports `AGENTS.md` |
 
 ### Meta
 
@@ -110,5 +112,6 @@ says so — an explicitly planned process such as the release. There are no stub
 | [`../.github/ISSUE_TEMPLATE/feature_request.yml`](../.github/ISSUE_TEMPLATE/feature_request.yml) | User | Written | Feature request form |
 | [`../.github/PULL_REQUEST_TEMPLATE.md`](../.github/PULL_REQUEST_TEMPLATE.md) | Contributor | Written | PR checklist including "docs updated" |
 | [`../scripts/check-docs.mjs`](../scripts/check-docs.mjs) | Contributor | Written | Dependency-free checks: links, anchors, index, headers, terminology |
-| [`../.github/workflows/ci-implementation.yaml`](../.github/workflows/ci-implementation.yaml) | Contributor | Written | CI: lint, tests on three OSes, documentation structure and Markdown style, SonarQube, Semgrep |
+| [`../.github/workflows/ci-implementation.yaml`](../.github/workflows/ci-implementation.yaml) | Contributor | Written | CI: branch policy, lint, tests on three OSes, packaging, documentation structure and Markdown style, SonarQube, Semgrep |
+| [`../.github/workflows/release.yaml`](../.github/workflows/release.yaml) | Contributor | Written | On merge to `main`: package, publish to the Marketplace, tag, GitHub release |
 | [`../.markdownlint-cli2.jsonc`](../.markdownlint-cli2.jsonc) | Contributor | Written | Lint configuration and documented exemptions |
