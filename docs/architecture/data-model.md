@@ -206,7 +206,8 @@ workspace.
 2. **Absent** → initialize `{ version: CURRENT, folders: {} }` and write on first change.
 3. **Not an object, or `version` missing/unparseable** → treat as corrupt: copy the raw value to
    `pinpoint.state.backup.<ISO timestamp>`, log to the `PinPoint` output channel, then initialize an
-   empty document. Never overwrite silently.
+   empty document. Never overwrite silently: nothing is written until the backup succeeds, and if
+   the backup fails the session keeps its pins in memory only.
 4. **Stored major < current major** → run the registered migration chain in order
    (`1.x → 2.x → …`). Migrations are pure functions over the document; the result is written once,
    after the whole chain succeeds.

@@ -34,7 +34,7 @@ without addressing the reasoning there.
 | Cut in one file, paste in another | The pin stays orphaned in the source file | Following content across files needs hashing and a cross-file index ([line tracking §1](../architecture/line-tracking.md#1-scope)) | Re-pin in the destination |
 | Duplicate lines inside the search radius | A pin can land on the wrong copy of identical text | Selection is nearest-first, ties resolve lower ([line tracking §5.1](../architecture/line-tracking.md#51-job-1-resolve-candidates)) | Re-pin, or narrow `searchRadiusLines` |
 | Very long lines share their first 200 characters | Two long lines can be confused for one another | `textPreview` is truncated for storage ([data model §1.1](../architecture/data-model.md#11-field-rules)) | None |
-| Drift correction is skipped above 50,000 lines | A formatter move in a huge file can leave a pin behind | A per-keystroke scan of a huge file is worse than a rare miss ([line tracking §9.3](../architecture/line-tracking.md#93-performance-guard)) | Re-pin |
+| Drift correction is limited in large files and profiles | A formatter move can leave a pin behind. Drift correction is off above 50,000 lines or 5,000 pins in the profile, and above 200 pins in a file it checks only the lines an edit touched. Once the store passes 128 KiB, new previews keep 100 characters instead of 200 | A per-keystroke scan of a huge file is worse than a rare miss ([line tracking §9.3](../architecture/line-tracking.md#93-performance-guard)) | Re-pin |
 | Undo restores position, not a historical snapshot | After an undo, a pin returns if its **text** returns | Recovery is text matching, not state replay ([line tracking §6](../architecture/line-tracking.md#6-undo-and-redo)) | Re-pin if the restored text differs |
 | Orphaned pins keep stale line numbers | An orphan can point past the end of a shortened file | The position is a memory, not a claim ([line tracking §3.1](../architecture/line-tracking.md#31-the-covered-predicate)) | The editor clamps to the last line; re-pin |
 
@@ -100,7 +100,7 @@ each has a reason it was left out of v1.
 | :--- | :--- |
 | Tags | Stored and preserved but no UI; the data model reserves the field ([data model §1.1](../architecture/data-model.md#11-field-rules)) |
 | Export / import pins | Needed for sharing and for recovery from a lost workspace; deferred |
-| Searching or filtering pins | The tree is small enough to scan; a search box would need its own UX |
+| Filtering the **Pins** view | **PinPoint: Jump to Pin** already searches pins by path, line text and note; a filter box in the tree would need its own UX |
 | Pinning a range of lines | Pins are single-line by design; a range pin is a different data model |
 | Pinning a symbol rather than a line | Symbol identity survives reformatting better but breaks on rename; deferred |
 | Moving a pin between branches | Requires an explicit transfer UI and a conflict story |

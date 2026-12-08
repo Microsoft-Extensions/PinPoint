@@ -54,7 +54,7 @@ This roadmap owns task IDs, per-task tests, status, and phase gates.
 | P1-04 | Persistence: single `pinpoint.state` key, decode/validate/migrate, debounced flush, flush on deactivate | [data model §2, §4, §5](../architecture/data-model.md#2-persisted-state) | Round-trip, corrupt-blob quarantine, newer-major read-only | Done |
 | P1-05 | `LineTracker` position mapping: `covered` predicate and the §3.2 table | [line tracking §3](../architecture/line-tracking.md#3-position-mapping) | LT-00, LT-01, LT-02, LT-03, LT-05, LT-09 | Done |
 | P1-06 | Reconciliation: candidate resolution, orphan retry, drift correction, preview maintenance | [line tracking §5](../architecture/line-tracking.md#5-reconciliation) | LT-04, LT-06, LT-07, LT-08, LT-10, LT-11, LT-12 | Done |
-| P1-07 | Commands `pinpoint.togglePin` and `pinpoint.jumpTo` (palette-only, no UI yet) | [commands](../reference/commands.md) | Manual: pin, edit above, jump lands on the right line | Done |
+| P1-07 | Commands `pinpoint.togglePin` and `pinpoint.jumpTo` (palette, keybinding, CodeLens and tree) | [commands](../reference/commands.md) | Manual: pin, edit above, jump lands on the right line | Done |
 | P1-08 | Idempotency guard on `document.version`; single `applyUpdates` call per batch | [line tracking §7](../architecture/line-tracking.md#7-ordering-idempotency-and-failure) | LT-13 | Done |
 | P1-09 | Unit harness with `@vscode/test-electron`; first LT tests running in CI | [testing](../development/testing.md) | CI green | Done |
 
@@ -83,7 +83,7 @@ kill test, the reload check and the three-OS CI run are manual/CI steps and are 
 | P2-05 | `RenderScheduler`: decoration and CodeLens lanes, coalescing per URI | [visual layer §6](../architecture/visual-layer.md#6-redraw-scheduler) | UI-08 | Done |
 | P2-06 | `pinpoint.decorationStyle` and `pinpoint.showCodeLens` settings, live re-render | [settings](../reference/settings.md) | UI-05, UI-06 | Done |
 | P2-07 | Theme pass: no literal colours outside assets; high-contrast check | [visual layer §8](../architecture/visual-layer.md#8-theme-and-contrast) | UI-07 | In progress |
-| P2-08 | Performance instrumentation: p95 budgets logged to the output channel | [visual layer §9](../architecture/visual-layer.md#9-performance-budget) | 200 pins < 8 ms p95 | Done |
+| P2-08 | Performance instrumentation: p95 budgets logged to the output channel | [visual layer §9](../architecture/visual-layer.md#9-performance-budget) | 200 pins < 8 ms p95 | In progress (instrumentation done; the strict measurement is open) |
 
 **Exit criteria**
 
