@@ -1,11 +1,6 @@
-/CHANGELOG.md
-/CODE_OF_CONDUCT.md
-/SECURITY.md
-/SUPPORT.md
 # --- docs ---
 docs/PinPoint Documentation Suite Plan.md
 docs/PinPoint Implementation Plan.md
-docs/VS Code Line Pinning Extension Architecture and Implementation Plan.md
 # --- Dependencies and build output ---
 node_modules/
 out/

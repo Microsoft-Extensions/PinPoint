@@ -3,10 +3,10 @@
 **Pin lines that stay put.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![CI](https://github.com/ShivamDParab/PinPoint/actions/workflows/ci-implementation.yaml/badge.svg?branch=main)](https://github.com/ShivamDParab/PinPoint/actions/workflows/ci-implementation.yaml)
+[![CI](https://github.com/Microsoft-Extensions/PinPoint/actions/workflows/ci-implementation.yaml/badge.svg?branch=main)](https://github.com/Microsoft-Extensions/PinPoint/actions/workflows/ci-implementation.yaml)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=ShivamDParab_PinPoint&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=ShivamDParab_PinPoint)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=ShivamDParab_PinPoint&metric=coverage)](https://sonarcloud.io/summary/new_code?id=ShivamDParab_PinPoint)
-[![Semgrep](https://img.shields.io/badge/Semgrep-code%20scanning-1B8A5A?logo=semgrep)](https://github.com/ShivamDParab/PinPoint/security/code-scanning)
+[![Semgrep](https://img.shields.io/badge/Semgrep-code%20scanning-1B8A5A?logo=semgrep)](https://github.com/Microsoft-Extensions/PinPoint/security/code-scanning)
 
 > **Status: pre-release.** PinPoint is not published to the Marketplace yet. The core engine, visual
 > layer, sidebar, branch isolation and filesystem resilience are implemented and tested; packaging and
@@ -145,10 +145,10 @@ so nothing in this file needs updating after a scan.
 
 | Check | Results |
 | :--- | :--- |
-| ESLint, compile, and tests on Linux, Windows, and macOS | [Actions runs](https://github.com/ShivamDParab/PinPoint/actions/workflows/ci-implementation.yaml) |
+| ESLint, compile, and tests on Linux, Windows, and macOS | [Actions runs](https://github.com/Microsoft-Extensions/PinPoint/actions/workflows/ci-implementation.yaml) |
 | Documentation structure and Markdown style | same workflow, `Docs` job |
 | SonarQube Cloud quality gate, coverage, bugs, and code smells | [SonarQube Cloud dashboard](https://sonarcloud.io/summary/new_code?id=ShivamDParab_PinPoint) |
-| Semgrep findings | [Code scanning alerts](https://github.com/ShivamDParab/PinPoint/security/code-scanning) (SARIF from the `Semgrep` job) |
+| Semgrep findings | [Code scanning alerts](https://github.com/Microsoft-Extensions/PinPoint/security/code-scanning) (SARIF from the `Semgrep` job) |
 
 Static result counts are deliberately not copied here because they would go stale between scans.
 
