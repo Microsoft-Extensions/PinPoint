@@ -179,6 +179,8 @@ Implemented in `src/test/suite/branchResolver.test.ts` and `src/test/unit/branch
 | BR-08 | Unreadable `HEAD` keeps the last branch | Integration |
 | BR-09 | Slashes, unicode, trailing newline | Unit |
 | BR-10 | Branch switch with an empty profile | Integration |
+| BR-11 | Out-of-order branch reads | Integration |
+| BR-12 | Read finishing after folder removal | Integration |
 
 ### 5.4 Visual layer — 9 tests
 
