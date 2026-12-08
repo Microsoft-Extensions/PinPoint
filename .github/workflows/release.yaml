@@ -22,8 +22,8 @@ jobs:
     environment: marketplace
     permissions:
       contents: write
+    # VSCE_PAT is scoped to the steps that need it, so dependency install scripts never see it.
     env:
-      VSCE_PAT: ${{ secrets.VSCE_PAT }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -54,6 +54,10 @@ jobs:
       - if: steps.meta.outputs.skip != 'true'
         run: npm run lint
 
+      # Never publish a commit whose suite fails (npm test compiles first).
+      - if: steps.meta.outputs.skip != 'true'
+        run: xvfb-run -a npm test
+
       # The artifact that is uploaded is the artifact that is published (docs/development/release.md §4.1).
       - name: Package
         if: steps.meta.outputs.skip != 'true'
@@ -72,6 +76,7 @@ jobs:
         if: steps.meta.outputs.skip != 'true'
         env:
           PUBLISHER: ${{ steps.meta.outputs.publisher }}
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: |
           if [ -z "$VSCE_PAT" ]; then
             echo "::notice title=Publish skipped::VSCE_PAT secret is not set on the marketplace environment."
@@ -85,6 +90,7 @@ jobs:
         if: steps.gate.outputs.publish == 'true'
         env:
           VERSION: ${{ steps.meta.outputs.version }}
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: npx vsce publish --packagePath "pinpoint-$VERSION.vsix"
 
       # Tag only after a successful publish, so a skipped publish can be retried by re-running.
