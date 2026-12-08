@@ -18,3 +18,8 @@ All notable user-visible changes to PinPoint are recorded here. The format follo
 - Settings `pinpoint.showCodeLens`, `pinpoint.decorationStyle`, `pinpoint.debounceMs`, and
   `pinpoint.searchRadiusLines`.
 - Read-only mode when stored data was written by a newer version.
+
+### Fixed
+
+- A slow branch lookup that finishes after a newer one can no longer switch pins to the old
+  branch's profile.

@@ -711,7 +711,7 @@ already torn down.
 | `storage` | `PinManager` | An in-memory `Memento` fake |
 | Pure mapping functions | `LineTracker` | LT-00…LT-13 without an editor for the arithmetic cases |
 | `parseHead`, `resolveGitDir`, `isValidBranchName` | `GitBranchResolver` | BR-03, BR-05…BR-09 without a repository |
-| Injected `resolve`, `clock`, `watch: false` | `GitBranchResolver` | BR-02, BR-08, BR-10 without a watcher |
+| Injected `resolve`, `clock`, `watch: false` | `GitBranchResolver` | BR-02, BR-08, BR-10–BR-12 without a watcher |
 | `applyRenames`, `markMissing`, `clearMissing` | `PinManager` | FS-01, FS-02 without a file system |
 | `isUriWithin`, `remapUri` | `uriUtils` | Rename mapping without a file system |
 | `CommandDeps` | `registerCommands` | Command tests with fake manager and view |
