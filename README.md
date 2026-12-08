@@ -106,7 +106,7 @@ Details: [`docs/architecture/overview.md`](docs/architecture/overview.md).
 | Environment | Support |
 | :--- | :--- |
 | VS Code Desktop, local folder | supported — primary target |
-| Remote-SSH / Dev Containers / WSL | supported — branch resolution uses the workspace FS API |
+| Remote-SSH / Dev Containers / WSL | designed for, not yet verified — branch resolution uses the workspace FS API |
 | VS Code for the Web (`vscode.dev`) | **not supported**; the extension needs filesystem access |
 | Non-Git folder | supported — pins stored under the `default` profile |
 | Multi-root workspace | supported — see [`docs/guides/known-limitations.md`](docs/guides/known-limitations.md) |
