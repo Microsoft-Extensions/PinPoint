@@ -17,3 +17,4 @@ eslint.config.*
 .vscode-test/**
 AGENTS.md
 CLAUDE.md
+.gitignore

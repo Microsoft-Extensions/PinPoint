@@ -169,7 +169,8 @@ Rules:
 | `hotfix/<topic>` | Urgent fix branched from `main`; merged into `main`, then `main` is merged into `development` |
 
 Nobody commits directly to `main` or `development`. CI rejects a pull request into `main` unless it comes
-from `development` or `hotfix/*`.
+from `development` or `hotfix/*`. Pull requests into `main` are merged with a merge commit, never
+squashed, so `main` never holds a commit that `development` lacks.
 
 ```
 p1-05-line-tracker        # implementation task

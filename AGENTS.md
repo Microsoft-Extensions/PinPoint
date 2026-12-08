@@ -71,8 +71,8 @@ Full conventions: [contributing](docs/development/contributing.md). Architecture
 ## Project skills
 
 Task playbooks live in [`.claude/skills/`](.claude/skills/), in the open `SKILL.md` format (YAML
-front-matter `name` + `description`, Markdown body). Harnesses that load skills discover them there; any
-other agent should open the matching file when the task fits.
+front-matter `name` + `description`, Markdown body). Claude Code loads them automatically; other agents
+use this index and open the matching file when the task fits.
 
 | Skill | Use when |
 | :--- | :--- |
