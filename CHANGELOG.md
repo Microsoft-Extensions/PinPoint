@@ -18,3 +18,10 @@ All notable user-visible changes to PinPoint are recorded here. The format follo
 - Settings `pinpoint.showCodeLens`, `pinpoint.decorationStyle`, `pinpoint.debounceMs`, and
   `pinpoint.searchRadiusLines`.
 - Read-only mode when stored data was written by a newer version.
+
+### Fixed
+
+- Pins changed while a save was in progress are saved too, and a failed save is retried.
+- A corrupt pin store is never overwritten unless its backup copy was written first.
+- Removing a workspace folder updates the **Pins** view's empty state and hides that folder's
+  decorations.
