@@ -1,4 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
-  <path fill="#F14C4C" fill-rule="evenodd" d="M3.25 6a4.75 4.75 0 1 1 9.5 0 4.75 4.75 0 0 1-9.5 0Zm1.23-.49A3.55 3.55 0 0 1 6.9 2.62l.34 1.05a2.45 2.45 0 0 0-1.66 1.99Z"/>
-  <path fill="none" stroke="#F14C4C" stroke-width="2.1" stroke-linecap="round" d="M8 8.5v6.1"/>
+  <path fill="#3794FF" fill-rule="evenodd" d="M3.25 6a4.75 4.75 0 1 1 9.5 0 4.75 4.75 0 0 1-9.5 0Zm1.23-.49A3.55 3.55 0 0 1 6.9 2.62l.34 1.05a2.45 2.45 0 0 0-1.66 1.99Z"/>
+  <path fill="none" stroke="#3794FF" stroke-width="2" stroke-linecap="round" d="M8 9.5v5"/>
 </svg>

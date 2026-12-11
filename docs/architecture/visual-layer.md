@@ -101,9 +101,9 @@ pin is stranded"; highlighting the line would claim it still marks live code.
 
 | Asset | Size | Shape | Used by |
 | :--- | :--- | :--- | :--- |
-| `media/pin-solid.svg` | 16×16, `viewBox="0 0 16 16"` | Round-headed pin, filled red, quarter-arc highlight | `gutterActive` |
-| `media/pin-outline.svg` | 16×16 | Hollow pin, 1.3 px stroke | `activeHint` |
-| `media/pin-orphaned.svg` | 16×16 | Round-headed pin with a corner cut, filled amber | `gutterOrphaned` |
+| `media/pin-solid.svg` | 16×16, `viewBox="0 0 16 16"` | Round-headed pin, filled blue, quarter-arc highlight | `gutterActive` |
+| `media/pin-outline.svg` | 16×16 | Hollow pin, 1.5 px stroke, blue | `activeHint` |
+| `media/pin-orphaned.svg` | 16×16 | Round-headed pin with a diagonal gap through the head, filled amber | `gutterOrphaned` |
 | `media/activity-pin.svg` | 24×24 | Filled pin, `#C5C5C5`, activity-bar proportion | View container icon |
 
 Rules for the artwork:
@@ -113,14 +113,18 @@ Rules for the artwork:
   below 1 px disappear at 1×.
 - **Gutter icons are images and do not inherit editor theme colours; `currentColor` does not
   resolve.** Every icon therefore ships a `-light.svg` variant, wired through the decoration type's
-  `light` options and the tree item's `{ light, dark }` icon path. Active pins are red
-  (`#F14C4C` dark / `#D32F2F` light); orphaned and `missing-file` pins are amber
+  `light` options and the tree item's `{ light, dark }` icon path. Active pins are blue
+  (`#3794FF` dark / `#005FB8` light); orphaned and `missing-file` pins are amber
   (`#CCA700` / `#A26B00`) so they cannot be confused with a live pin.
+- **No red.** VS Code draws breakpoints as red dots in the same gutter, so a red round head reads as a
+  breakpoint. Blue and amber also stay apart under red-green colour blindness, where red and amber
+  look alike.
 - **The highlight is a hole, not a painted stroke.** The quarter-arc on the head is cut out with
   `fill-rule="evenodd"` so it shows the gutter background through it on any theme.
 - The activity-bar icon stays a single flat `#C5C5C5`: VS Code recolours it and ignores the fill.
 - The three pin icons must be distinguishable **by silhouette alone** at 16 px: filled, hollow, and
-  cut. A user who cannot distinguish the colours must still see which pins are stranded.
+  cut. A user who cannot distinguish the colours must still see which pins are stranded. The cut is a
+  diagonal gap about 1.9 px wide that splits the head in two; anything under about 1.5 px is lost at 1×.
 
 ---
 
@@ -302,7 +306,7 @@ without any editor visual noise, and for screenshots.
 | Line background | Always a `ThemeColor`, never a literal `rgba(...)`. A hard-coded tint that reads well on a dark theme is invisible on a light one, and vice versa. |
 | Note text | `editorCodeLens.foreground` — muted but guaranteed contrast. |
 | Overview ruler | `editor.findMatchHighlightBackground` at `OverviewRulerLane.Center`. |
-| Gutter icons | Red `#F14C4C` for active pins and amber `#CCA700` for stranded ones on dark themes; `#D32F2F` and `#A26B00` on light themes, via `-light.svg` variants (see §3). |
+| Gutter icons | Blue `#3794FF` for active pins and amber `#CCA700` for stranded ones on dark themes; `#005FB8` and `#A26B00` on light themes, via `-light.svg` variants (see §3). |
 | Colour as signal | Never the sole carrier of status. Shape (solid/hollow/cut) and tree text carry it too. |
 
 High-contrast themes: decorations inherit the theme's forced colours for background and text;

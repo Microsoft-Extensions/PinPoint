@@ -22,8 +22,9 @@ All notable user-visible changes to PinPoint are recorded here. The format follo
 ### Changed
 
 - Pin icons are redrawn as a round-headed pin with a quarter-arc highlight cut through the head.
-  Active pins are red, and orphaned or `missing-file` pins are amber with a clipped corner, so the
-  states differ by colour and silhouette, with a lighter variant for light themes.
+  Active pins are blue, so they are not mistaken for breakpoints, and orphaned or `missing-file` pins
+  are amber with a diagonal gap through the head, so the states differ by colour and silhouette. Each
+  icon has a darker variant for light themes.
 
 ### Fixed
 
