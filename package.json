@@ -42,6 +42,12 @@
         "icon": "$(edit)"
       },
       {
+        "command": "pinpoint.setTags",
+        "title": "Set Tags",
+        "category": "PinPoint",
+        "icon": "$(tag)"
+      },
+      {
         "command": "pinpoint.removePin",
         "title": "Remove Pin",
         "category": "PinPoint",
@@ -75,6 +81,11 @@
         },
         {
           "command": "pinpoint.setNote",
+          "when": "view == pinpointExplorer && viewItem =~ /^pinpoint\\.pin\\./",
+          "group": "inline"
+        },
+        {
+          "command": "pinpoint.setTags",
           "when": "view == pinpointExplorer && viewItem =~ /^pinpoint\\.pin\\./",
           "group": "inline"
         },

@@ -98,7 +98,6 @@ each has a reason it was left out of v1.
 
 | Missing | Why it is out of scope |
 | :--- | :--- |
-| Tags | Stored and preserved but no UI; the data model reserves the field ([data model §1.1](../architecture/data-model.md#11-field-rules)) |
 | Export / import pins | Needed for sharing and for recovery from a lost workspace; deferred |
 | Filtering the **Pins** view | **PinPoint: Jump to Pin** already searches pins by path, line text and note; a filter box in the tree would need its own UX |
 | Pinning a range of lines | Pins are single-line by design; a range pin is a different data model |

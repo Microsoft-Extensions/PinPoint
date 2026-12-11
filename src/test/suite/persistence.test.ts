@@ -212,6 +212,31 @@ suite('PinManager persistence', () => {
     manager.dispose();
   });
 
+  test('TG-05 tags survive a save and reload', async () => {
+    const storage = new FakeMemento();
+    const a = make(storage);
+    const pin = a.createPin(fileUri, 2, 'x');
+    assert.ok(pin.ok);
+    assert.ok(a.setTags(pin.value.id, ['review']).ok);
+    await a.flush();
+    a.dispose();
+    const b = make(storage);
+    assert.deepStrictEqual(b.pinsForDocument(fileUri)[0].tags, ['review']);
+    b.dispose();
+  });
+
+  test('TG-04 setTags is refused on a newer-major (read-only) state', () => {
+    const storage = new FakeMemento();
+    storage.data.set(STATE_KEY, {
+      version: '2.0.0',
+      folders: { [rootKey]: { activeBranch: 'default', pins: { default: [rawPin()] } } },
+    });
+    const manager = make(storage);
+    const id = manager.pinsForFolder(rootKey)[0].id;
+    assert.deepStrictEqual(manager.setTags(id, ['a']), { ok: false, reason: 'read-only' });
+    manager.dispose();
+  });
+
   test('newer major is read-only and never rewritten', async () => {
     const storage = new FakeMemento();
     storage.data.set(STATE_KEY, {

@@ -221,7 +221,7 @@ user typed once into `settings.json` would nag on every window.
 | :--- | :--- |
 | Storage location | `workspaceState` is the only per-workspace store that needs no filesystem permissions ([ADR-0002](../decisions/0002-workspacestate-over-globalstate.md)) |
 | Branch detection mode | Reading `.git/HEAD` is the design ([ADR-0003](../decisions/0003-standalone-git-over-git-extension-api.md)); an option would multiply the test matrix |
-| Note format or tag vocabulary | Reserved features ([data model §1.1](../architecture/data-model.md#11-field-rules)); no UI exists to configure them |
+| Note format or tag vocabulary | Notes are plain text and tags are free-form words; neither has anything to configure ([data model §1.1](../architecture/data-model.md#11-field-rules)) |
 | Colour of decorations | Theme colours are not user choices; hard-coded overrides break contrast ([visual layer §8](../architecture/visual-layer.md#8-theme-and-contrast)) |
 | Storage budget | Self-imposed and fixed until measured ([data model §5](../architecture/data-model.md#5-storage-budget)) |
 
