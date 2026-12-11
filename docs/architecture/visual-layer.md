@@ -51,7 +51,7 @@ accumulate.
 | ID (constant) | Purpose | `createTextEditorDecorationType` options |
 | :--- | :--- | :--- |
 | `gutterActive` | Pin icon on a pinned line's gutter | `{ gutterIconPath: mediaUri('pin-solid.svg'), gutterIconSize: 'contain', rangeBehavior: ClosedClosed }` |
-| `gutterOrphaned` | Dimmed pin icon for `orphaned` / `missing-file` | `{ gutterIconPath: mediaUri('pin-orphaned.svg'), gutterIconSize: 'contain', rangeBehavior: ClosedClosed }` |
+| `gutterOrphaned` | Amber, cut pin icon for `orphaned` / `missing-file` | `{ gutterIconPath: mediaUri('pin-orphaned.svg'), gutterIconSize: 'contain', rangeBehavior: ClosedClosed }` |
 | `lineHighlight` | Subtle whole-line background for active pins | `{ isWholeLine: true, backgroundColor: new ThemeColor('editor.selectionHighlightBackground'), overviewRulerColor: new ThemeColor('editor.findMatchHighlightBackground'), overviewRulerLane: OverviewRulerLane.Center, rangeBehavior: ClosedClosed }` |
 | `noteSuffix` | End-of-line note text | `{ rangeBehavior: ClosedClosed, after: { margin: '0 0 0 1em', fontStyle: 'italic', color: new ThemeColor('editorCodeLens.foreground') } }` |
 | `activeHint` | Hollow pin on the cursor line + clickable hover | `{ gutterIconPath: mediaUri('pin-outline.svg'), gutterIconSize: 'contain', rangeBehavior: ClosedClosed }` |
@@ -92,8 +92,8 @@ const options: vscode.DecorationOptions = {
 };
 ```
 
-Orphaned and `missing-file` pins deliberately get **no line highlight**: a dimmed icon says "this pin
-is stranded"; highlighting the line would claim it still marks live code.
+Orphaned and `missing-file` pins deliberately get **no line highlight**: an amber, cut icon says "this
+pin is stranded"; highlighting the line would claim it still marks live code.
 
 ---
 
@@ -101,20 +101,24 @@ is stranded"; highlighting the line would claim it still marks live code.
 
 | Asset | Size | Shape | Used by |
 | :--- | :--- | :--- | :--- |
-| `media/pin-solid.svg` | 16×16, `viewBox="0 0 16 16"` | Filled pin | `gutterActive` |
-| `media/pin-outline.svg` | 16×16 | Hollow pin, 1.25 px stroke | `activeHint` |
-| `media/pin-orphaned.svg` | 16×16 | Filled pin with a diagonal cut | `gutterOrphaned` |
-| `media/activity-pin.svg` | 24×24 | Filled pin, activity-bar proportion | View container icon |
+| `media/pin-solid.svg` | 16×16, `viewBox="0 0 16 16"` | Round-headed pin, filled red, quarter-arc highlight | `gutterActive` |
+| `media/pin-outline.svg` | 16×16 | Hollow pin, 1.3 px stroke | `activeHint` |
+| `media/pin-orphaned.svg` | 16×16 | Round-headed pin with a corner cut, filled amber | `gutterOrphaned` |
+| `media/activity-pin.svg` | 24×24 | Filled pin, `#C5C5C5`, activity-bar proportion | View container icon |
 
 Rules for the artwork:
 
-- **Single `<path>`, no gradients, no text, no embedded raster.** The icon is rasterized at multiple
-  DPI levels; strokes below 1 px disappear at 1×.
-- **Two fills: `#C5C5C5` for dark themes, `#424242` for light themes.** Gutter icons are rendered as
-  images and do **not** inherit editor theme colours; `currentColor` does not resolve. `#C5C5C5` is
-  about 1.7:1 on white, so every icon ships a `-light.svg` variant, wired through the decoration
-  type's `light` options and the tree item's `{ light, dark }` icon path. High-contrast light themes
-  use the light variant.
+- **Flat fills only — no gradients, no text, no embedded raster.** A couple of `<path>` / `<circle>`
+  elements stacked in one colour is fine; the icon is rasterized at multiple DPI levels and strokes
+  below 1 px disappear at 1×.
+- **Gutter icons are images and do not inherit editor theme colours; `currentColor` does not
+  resolve.** Every icon therefore ships a `-light.svg` variant, wired through the decoration type's
+  `light` options and the tree item's `{ light, dark }` icon path. Active pins are red
+  (`#F14C4C` dark / `#D32F2F` light); orphaned and `missing-file` pins are amber
+  (`#CCA700` / `#A26B00`) so they cannot be confused with a live pin.
+- **The highlight is a hole, not a painted stroke.** The quarter-arc on the head is cut out with
+  `fill-rule="evenodd"` so it shows the gutter background through it on any theme.
+- The activity-bar icon stays a single flat `#C5C5C5`: VS Code recolours it and ignores the fill.
 - The three pin icons must be distinguishable **by silhouette alone** at 16 px: filled, hollow, and
   cut. A user who cannot distinguish the colours must still see which pins are stranded.
 
@@ -298,7 +302,7 @@ without any editor visual noise, and for screenshots.
 | Line background | Always a `ThemeColor`, never a literal `rgba(...)`. A hard-coded tint that reads well on a dark theme is invisible on a light one, and vice versa. |
 | Note text | `editorCodeLens.foreground` — muted but guaranteed contrast. |
 | Overview ruler | `editor.findMatchHighlightBackground` at `OverviewRulerLane.Center`. |
-| Gutter icons | `#C5C5C5` on dark themes, `#424242` on light themes, via `-light.svg` variants (see §3). |
+| Gutter icons | Red `#F14C4C` for active pins and amber `#CCA700` for stranded ones on dark themes; `#D32F2F` and `#A26B00` on light themes, via `-light.svg` variants (see §3). |
 | Colour as signal | Never the sole carrier of status. Shape (solid/hollow/cut) and tree text carry it too. |
 
 High-contrast themes: decorations inherit the theme's forced colours for background and text;
