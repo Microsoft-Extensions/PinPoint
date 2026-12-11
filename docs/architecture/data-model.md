@@ -68,8 +68,8 @@ which profile a pin belongs to**; on load, `pin.branch` is overwritten from the 
 | Status | Meaning | Set by | Decorated |
 | :--- | :--- | :--- | :--- |
 | `active` | The pin's line exists and the pin marks it. | Creation; successful re-anchor; file restored. | Normal gutter icon, highlight, note. |
-| `orphaned` | The file exists, but the pinned line was deleted or its text could not be found within the search radius. | Line deletion; failed re-anchor. | Dimmed icon; listed under the file with a warning affordance. |
-| `missing-file` | The file the pin referenced no longer exists in the workspace. | `workspace.onDidDeleteFiles`. | Dimmed icon; grouped by the last known path. |
+| `orphaned` | The file exists, but the pinned line was deleted or its text could not be found within the search radius. | Line deletion; failed re-anchor. | Amber, cut icon; listed under the file with a warning affordance. |
+| `missing-file` | The file the pin referenced no longer exists in the workspace. | `workspace.onDidDeleteFiles`. | Amber, cut icon; grouped by the last known path. |
 
 Transitions are defined once, in the [glossary](../glossary.md), and implemented in `LineTracker`
 and the file-system handlers. `missing-file` takes precedence: a pin whose file is gone is never

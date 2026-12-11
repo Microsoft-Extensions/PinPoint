@@ -19,6 +19,13 @@ All notable user-visible changes to PinPoint are recorded here. The format follo
   `pinpoint.searchRadiusLines`.
 - Read-only mode when stored data was written by a newer version.
 
+### Changed
+
+- Pin icons are redrawn as a round-headed pin with a quarter-arc highlight cut through the head.
+  Active pins are blue, so they are not mistaken for breakpoints, and orphaned or `missing-file` pins
+  are amber with a diagonal gap through the head, so the states differ by colour and silhouette. Each
+  icon has a darker variant for light themes.
+
 ### Fixed
 
 - Pins on lines longer than 200 characters are re-anchored after a move, undo, or branch switch
@@ -32,6 +39,5 @@ All notable user-visible changes to PinPoint are recorded here. The format follo
 - A slow branch lookup that finishes after a newer one can no longer switch pins to the old
   branch's profile.
 - Notes render at the end of the pinned line instead of before its code.
-- Pin icons use a dark-grey variant on light themes, where the light-grey artwork was hard to see.
 - A **Pins** row for a pin that was just removed no longer shows Remove and Edit buttons that do
   nothing.

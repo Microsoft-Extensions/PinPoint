@@ -70,7 +70,7 @@ export function buildDecorationPlan(
       continue;
     }
 
-    // Orphaned and missing-file pins get the dimmed icon and never a line highlight:
+    // Orphaned and missing-file pins get the amber, cut icon and never a line highlight:
     // the pin no longer marks live code.
     plan.orphaned.push(item);
     if (style === 'full' && pin.status === 'orphaned' && pin.note !== undefined && pin.note !== '') {

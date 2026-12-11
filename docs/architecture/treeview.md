@@ -125,7 +125,7 @@ clickable command.
 | Status | Icon | Description text | Tooltip footer | Grouped under |
 | :--- | :--- | :--- | :--- | :--- |
 | `active` | solid pin | line preview | `active` | its file |
-| `orphaned` | cut pin, dimmed by icon artwork | line preview | `orphaned — the line was removed` | its file |
+| `orphaned` | cut pin, amber artwork | line preview | `orphaned — the line was removed` | its file |
 | `missing-file` | warning icon | `missing` | `the file no longer exists` | its last known file node |
 
 `orphaned` and `missing-file` never share wording. The distinction tells the user what action is
@@ -290,7 +290,7 @@ An empty tree with no explanation is indistinguishable from a broken extension.
 | **TV-01** | Multi-root workspace, two folders on different branches | Each folder shows its own pins under its own folder node |
 | **TV-02** | Single-folder workspace | No folder node; files at the root |
 | **TV-03** | Delete a pinned file | File node remains with the warning icon and `missing`; its pins are listed |
-| **TV-04** | Delete a pinned line | Pin item remains, described as `orphaned`, dimmed icon |
+| **TV-04** | Delete a pinned line | Pin item remains, described as `orphaned`, amber cut icon |
 | **TV-05** | Type continuously for 3 s | At most one tree refresh per 200 ms window; no flicker or collapse-state reset |
 | **TV-06** | Click a pin | File opens non-preview, line revealed at center, CodeLens appears on that line |
 | **TV-07** | Badge with 0, then 1, then 0 pins | Badge hidden, then `1`, then hidden again |

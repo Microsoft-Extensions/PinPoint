@@ -31,12 +31,12 @@ export const PIN_DESCRIPTION_LIMIT = 60;
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
-/** Numeric, case-insensitive path order so `file2.ts` sorts before `file10.ts` (tree view §5). */
-/** Grey artwork is too faint on light themes, so each icon ships a dark-grey light variant. */
+/** Icons carry a fixed colour, so each ships a darker variant for light themes. */
 function pinIcon(extensionUri: vscode.Uri, name: string): { light: vscode.Uri; dark: vscode.Uri } {
   return { light: mediaUri(extensionUri, `${name}-light.svg`), dark: mediaUri(extensionUri, `${name}.svg`) };
 }
 
+/** Numeric, case-insensitive path order so `file2.ts` sorts before `file10.ts` (tree view §5). */
 export function comparePaths(a: string, b: string): number {
   return collator.compare(a, b);
 }

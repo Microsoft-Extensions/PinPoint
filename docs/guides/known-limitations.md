@@ -118,7 +118,7 @@ Things that look broken but are working as designed, so they are not listed abov
 | :--- | :--- |
 | Empty view after switching branches | Profiles are per branch ([user guide §7](user-guide.md#7-branch-profiles)) |
 | A pin does not move when you edit its own line | The pin marks a line; you are editing that line |
-| A dimmed pin is not deleted | Orphaned pins are recoverable records |
+| An amber pin is not deleted | Orphaned pins are recoverable records |
 | No notification after pinning | The gutter icon is the confirmation |
 | `default` profile in a plain folder | Non-Git folders need a bucket |
 
