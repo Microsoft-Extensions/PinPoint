@@ -218,7 +218,20 @@ Implemented in `src/test/suite/treeView.test.ts`.
 | TV-09 | A note containing a command link is escaped | Unit |
 | TV-10 | A row for a pin removed before refresh offers no actions | Integration |
 
-### 5.6 Out of matrix
+### 5.6 Pin tags — 5 tests
+
+Unit tests in `src/test/unit/tags.test.ts`; integration tests in `src/test/suite/pinManager.test.ts`
+and `src/test/suite/persistence.test.ts`.
+
+| ID | Scenario | Layer |
+| :--- | :--- | :--- |
+| TG-01 | Input is split, stripped of `#`, lowercased and de-duplicated | Unit |
+| TG-02 | Over-limit tag count or length is an error, not truncation | Unit |
+| TG-03 | `setTags` sets, replaces and clears tags | Integration |
+| TG-04 | `setTags` is refused in read-only mode | Integration |
+| TG-05 | Tags survive a save and reload | Integration |
+
+### 5.7 Out of matrix
 
 These suites back no single ID but guard behavior the matrix does not name:
 

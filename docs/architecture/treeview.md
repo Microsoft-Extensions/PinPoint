@@ -206,6 +206,7 @@ A badge of `0` is not shown, because a visible zero looks like an error state.
 | :--- | :--- | :--- | :--- |
 | Pin item, single click | `PinNode` | `pinpoint.jumpTo` | Opens and reveals |
 | Pin context menu | `PinNode` | `pinpoint.setNote` | Adds, edits, or clears the note without opening the file |
+| Pin context menu | `PinNode` | `pinpoint.setTags` | Adds, edits, or clears the tags; the tooltip lists them as `#tag` |
 | Pin context menu | `PinNode` | `pinpoint.removePin` | Removes without opening the file |
 | File context menu | `FileNode` | `pinpoint.revealFile` | Opens the file without jumping |
 | View title | — | `pinpoint.refresh` | Forces a full rebuild; exists for support, not daily use |

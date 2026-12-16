@@ -27,7 +27,7 @@ export interface Pin {
   textPreview: string;   // normalized line text, max 200 chars
   status: PinStatus;
   note?: string;         // user annotation, max 2000 chars
-  tags?: string[];       // reserved: stored, never displayed or filtered
+  tags?: string[];       // user tags; set by pinpoint.setTags
   createdAt: number;     // epoch milliseconds
   updatedAt: number;     // epoch milliseconds; last mutation of any field
   branch?: string;       // denormalized bucket key; see §1.2
@@ -46,7 +46,7 @@ export interface Pin {
 | `textPreview` | `string` | Yes | `lineText.trim()`, truncated to 200 characters with a trailing `…`. Must not contain newlines. | Both the display text and the re-anchor key. Trimming both ends makes re-anchoring survive re-indentation. |
 | `status` | `PinStatus` | Yes | One of three values; see §1.3. | Never persisted as an unknown value; validated on load. |
 | `note` | `string` | No | Plain text, max 2000 characters. Empty string is normalized to absent. | Markdown is not rendered; this is displayed as text in the tree hover. |
-| `tags` | `string[]` | No | Max 10 entries, each max 32 characters. | **Reserved.** No command creates tags in v1. Preserved on round-trip so a future release does not lose data. |
+| `tags` | `string[]` | No | Max 10 entries, each max 32 characters. Lowercase, no `#`, no duplicates when written by `pinpoint.setTags`. | Set with `pinpoint.setTags`; limits live in `src/tags.ts` ([ADR-0007](../decisions/0007-user-editable-pin-tags.md)). An empty list is stored as absent. |
 | `createdAt` | `number` | Yes | Epoch ms, set once at creation. | Used for stable ordering when two pins share a position. |
 | `updatedAt` | `number` | Yes | Epoch ms, updated on every mutation including a line shift. | **Addition over the blueprint.** Needed to order equally-positioned pins deterministically and to reason about a pin's freshness during reconciliation. |
 | `branch` | `string` | No | Must equal the bucket key that contains the pin. | **Denormalized.** The bucket key is authoritative; a mismatch is repaired on load (§7). Kept so an exported pin is self-describing. |

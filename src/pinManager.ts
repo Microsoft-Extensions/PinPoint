@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import * as vscode from 'vscode';
 import type { Logger } from './log';
+import { isValidTagList } from './tags';
 import { isUriWithin, remapUri, type UriRename } from './uriUtils';
 
 export type PinStatus = 'active' | 'orphaned' | 'missing-file';
@@ -243,11 +244,7 @@ function decodePin(
   } else {
     delete pin.note;
   }
-  if (
-    Array.isArray(raw.tags) &&
-    raw.tags.length <= 10 &&
-    raw.tags.every((t) => typeof t === 'string' && t.length <= 32)
-  ) {
+  if (isValidTagList(raw.tags)) {
     pin.tags = raw.tags;
   } else {
     delete pin.tags;
@@ -722,6 +719,34 @@ export class PinManager implements vscode.Disposable {
     }
     const next: Pin = Object.freeze(draft);
     this.replacePin(folder, next);
+    this.emit('status', folderUri, folder.activeBranch, [pin.uri]);
+    return { ok: true, value: undefined };
+  }
+
+  /** Replaces the pin's tags; an empty list removes them. Callers validate with `parseTags`. */
+  setTags(pinId: string, tags: readonly string[]): Result<void> {
+    const refused = this.checkWritable<void>();
+    if (refused) {
+      return refused;
+    }
+    if (!isValidTagList([...tags])) {
+      return { ok: false, reason: 'invalid' };
+    }
+    const located = this.locateActive(pinId);
+    if (!located) {
+      return { ok: false, reason: 'not-found' };
+    }
+    if (tags.length > 0 && this.isOverBudget()) {
+      return { ok: false, reason: 'budget' };
+    }
+    const { folderUri, folder, pin } = located;
+    const draft: Pin = { ...pin, updatedAt: Math.max(this.clock(), pin.updatedAt) };
+    if (tags.length === 0) {
+      delete draft.tags;
+    } else {
+      draft.tags = [...tags];
+    }
+    this.replacePin(folder, Object.freeze(draft));
     this.emit('status', folderUri, folder.activeBranch, [pin.uri]);
     return { ok: true, value: undefined };
   }

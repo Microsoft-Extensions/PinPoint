@@ -40,7 +40,7 @@ Unlike a plain bookmark, a PinPoint pin **follows its line** as code moves, and 
 | Clickable “Pin line” CodeLens on the active line | implemented |
 | Sidebar explorer grouped by file, with `active` / `orphaned` / `missing-file` status | implemented |
 | Jump to a pin, revealing it centered in the editor | implemented |
-| Notes on pins | implemented (tags are reserved) |
+| Notes and tags on pins | implemented |
 
 ## Install
 

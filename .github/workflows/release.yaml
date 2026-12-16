@@ -22,13 +22,14 @@ jobs:
     environment: marketplace
     permissions:
       contents: write
-    # VSCE_PAT is scoped to the steps that need it, so dependency install scripts never see it.
-    env:
-      GH_TOKEN: ${{ github.token }}
+    # VSCE_PAT and GH_TOKEN are scoped to the steps that need them, and checkout does not persist
+    # credentials, so dependency install scripts never see a token. `npm ci` keeps install scripts
+    # because @vscode/vsce-sign installs its signing binary in one.
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Read version
         id: meta
@@ -97,6 +98,7 @@ jobs:
       - name: Tag and create GitHub release
         if: steps.gate.outputs.publish == 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
           gh release create "v$VERSION" "pinpoint-$VERSION.vsix" \

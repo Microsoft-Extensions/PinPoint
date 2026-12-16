@@ -93,4 +93,17 @@ suite('PinManager', () => {
     assert.deepStrictEqual(manager.removePin('id-0'), { ok: true, value: true });
     assert.deepStrictEqual(manager.removePin('id-0'), { ok: true, value: false });
   });
+
+  test('TG-03 setTags sets, replaces and clears tags', () => {
+    const { manager, events } = make();
+    manager.createPin(fileUri, 1, 'a');
+    manager.setActiveBranch(root.toString(), 'default');
+    assert.deepStrictEqual(manager.setTags('id-0', ['review', 'api']), { ok: true, value: undefined });
+    assert.deepStrictEqual(manager.findPin('id-0')?.tags, ['review', 'api']);
+    assert.strictEqual(events[events.length - 1].reason, 'status');
+    manager.setTags('id-0', []);
+    assert.strictEqual(manager.findPin('id-0')?.tags, undefined);
+    assert.deepStrictEqual(manager.setTags('id-0', ['x'.repeat(33)]), { ok: false, reason: 'invalid' });
+    assert.deepStrictEqual(manager.setTags('nope', ['a']), { ok: false, reason: 'not-found' });
+  });
 });

@@ -5,7 +5,7 @@ capabilities, as contributed.
 **Audience:** Contributor.
 **Source of truth:** this document for the manifest shape; [settings](settings.md#6-manifest-block) for
 the `contributes.configuration` object, which is deliberately **not duplicated here**.
-**Status:** implemented — the manifest, all six commands, the `togglePin` keybinding, the
+**Status:** implemented — the manifest, all seven commands, the `togglePin` keybinding, the
 `pinpointExplorer` view with its activity-bar container and three welcome states, and the tree menus
 exist. `publisher` is still the placeholder `OWNER` until release.
 
@@ -102,6 +102,7 @@ Every command must have a `title` and `category`; the palette shows `PinPoint: <
 | `pinpoint.togglePin` | Toggle Pin | `$(pin)` | Pin or unpin the cursor line, or an explicit URI and line |
 | `pinpoint.jumpTo` | Jump to Pin | — | Reveal a pin, or pick one when invoked from the palette |
 | `pinpoint.setNote` | Set Note | `$(edit)` | Add, edit, or clear a note; targets the cursor line when invoked without an argument |
+| `pinpoint.setTags` | Set Tags | `$(tag)` | Add, edit, or clear a pin's tags; targets the cursor line when invoked without an argument |
 | `pinpoint.removePin` | Remove Pin | `$(trash)` | Remove a pin by id, including from a closed file |
 | `pinpoint.revealFile` | Reveal File | — | Open a pin's file without jumping |
 | `pinpoint.refresh` | Refresh Pins | `$(refresh)` | Re-resolve branches and rebuild the view |
@@ -111,6 +112,7 @@ Every command must have a `title` and `category`; the palette shows `PinPoint: <
   { "command": "pinpoint.togglePin", "title": "Toggle Pin", "category": "PinPoint", "icon": "$(pin)" },
   { "command": "pinpoint.jumpTo", "title": "Jump to Pin", "category": "PinPoint" },
   { "command": "pinpoint.setNote", "title": "Set Note", "category": "PinPoint", "icon": "$(edit)" },
+  { "command": "pinpoint.setTags", "title": "Set Tags", "category": "PinPoint", "icon": "$(tag)" },
   { "command": "pinpoint.removePin", "title": "Remove Pin", "category": "PinPoint", "icon": "$(trash)" },
   { "command": "pinpoint.revealFile", "title": "Reveal File", "category": "PinPoint" },
   { "command": "pinpoint.refresh", "title": "Refresh Pins", "category": "PinPoint", "icon": "$(refresh)" }
@@ -147,6 +149,11 @@ Two contributions, plus the palette suppression that keeps argument-only command
       "group": "inline"
     },
     {
+      "command": "pinpoint.setTags",
+      "when": "view == pinpointExplorer && viewItem =~ /^pinpoint\\.pin\\./",
+      "group": "inline"
+    },
+    {
       "command": "pinpoint.revealFile",
       "when": "view == pinpointExplorer && viewItem =~ /^pinpoint\\.file/",
       "group": "navigation"
@@ -163,7 +170,7 @@ Two contributions, plus the palette suppression that keeps argument-only command
 | :--- | :--- |
 | `view == pinpointExplorer` | View IDs are global; without it the button appears on every tree view in the window |
 | `viewItem =~ /^pinpoint\.pin\./` | Matches all three pin statuses without enumerating them; a new status does not need a menu change |
-| `inline` group on `removePin` and `setNote` | Hover actions on the row; the context menu also shows them |
+| `inline` group on `removePin`, `setNote` and `setTags` | Hover actions on the row; the context menu also shows them |
 | `when: "false"` in `commandPalette` | Removes an entry that cannot work without an argument. The commands remain callable by their IDs |
 
 `when: "false"` is a string, not a boolean. Writing `false` unquoted is a manifest error that VS Code

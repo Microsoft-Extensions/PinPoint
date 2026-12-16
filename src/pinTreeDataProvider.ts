@@ -85,6 +85,10 @@ export function pinTooltip(pin: Pin): vscode.MarkdownString {
     md.appendMarkdown('\n\n');
     md.appendText(pin.note);
   }
+  if (pin.tags !== undefined && pin.tags.length > 0) {
+    md.appendMarkdown('\n\n');
+    md.appendText(pin.tags.map((t) => `#${t}`).join(' '));
+  }
   md.appendMarkdown('\n\n');
   md.appendText(`Pinned ${formatTimestamp(pin.createdAt)} · `);
   md.appendText(statusFooter(pin.status));

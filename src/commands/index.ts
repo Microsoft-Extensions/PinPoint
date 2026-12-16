@@ -5,6 +5,7 @@ import type { LineTracker } from '../lineTracker';
 import { guard, type Logger } from '../log';
 import { MAX_NOTE_LENGTH, type Pin, type PinManager, type Result } from '../pinManager';
 import type { PinTreeDataProvider, PinNode } from '../pinTreeDataProvider';
+import { parseTags } from '../tags';
 
 export const READ_ONLY_MESSAGE =
   'PinPoint is read-only because its stored data was written by a newer version.';
@@ -145,6 +146,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     vscode.commands.registerCommand('pinpoint.togglePin', run('pinpoint.togglePin', (a, b) => togglePin(deps, a, b))),
     vscode.commands.registerCommand('pinpoint.jumpTo', run('pinpoint.jumpTo', (a) => jumpTo(deps, a))),
     vscode.commands.registerCommand('pinpoint.setNote', run('pinpoint.setNote', (a) => setNote(deps, a))),
+    vscode.commands.registerCommand('pinpoint.setTags', run('pinpoint.setTags', (a) => setTags(deps, a))),
     vscode.commands.registerCommand('pinpoint.removePin', run('pinpoint.removePin', (a) => removePin(deps, a))),
     vscode.commands.registerCommand('pinpoint.revealFile', run('pinpoint.revealFile', (a) => revealFile(deps, a))),
     vscode.commands.registerCommand('pinpoint.refresh', run('pinpoint.refresh', () => refresh(deps))),
@@ -349,25 +351,35 @@ export function uriFrom(arg: unknown): string | undefined {
   return undefined;
 }
 
-export async function setNote(deps: CommandDeps, pinIdArg?: unknown): Promise<void> {
+/** The pin a note/tag edit targets: the tree or palette argument, else the cursor line. Notifies on failure. */
+function editablePin(deps: CommandDeps, pinIdArg: unknown, command: string): Pin | undefined {
   const { pinManager, logger } = deps;
   const pinId = pinIdFrom(pinIdArg);
   let pin: Pin | undefined;
   if (pinId !== undefined) {
     pin = pinManager.findPin(pinId);
     if (!pin) {
-      logger.error(`setNote: unknown pin id ${pinId}`);
-      return;
+      logger.error(`${command}: unknown pin id ${pinId}`);
+      return undefined;
     }
   } else {
     pin = pinOnCursorLine(pinManager);
     if (!pin) {
       showNotification({ severity: 'info', message: NO_PIN_ON_LINE_MESSAGE });
-      return;
+      return undefined;
     }
   }
   if (pinManager.isReadOnly()) {
     showNotification({ severity: 'warning', message: READ_ONLY_MESSAGE });
+    return undefined;
+  }
+  return pin;
+}
+
+export async function setNote(deps: CommandDeps, pinIdArg?: unknown): Promise<void> {
+  const { pinManager, logger } = deps;
+  const pin = editablePin(deps, pinIdArg, 'setNote');
+  if (!pin) {
     return;
   }
 
@@ -397,6 +409,40 @@ export async function setNote(deps: CommandDeps, pinIdArg?: unknown): Promise<vo
       showNotification(notification);
     } else {
       logger.error(`setNote: refused (${result.reason}) for ${pin.id}`);
+    }
+  }
+}
+
+export async function setTags(deps: CommandDeps, pinIdArg?: unknown): Promise<void> {
+  const { pinManager, logger } = deps;
+  const pin = editablePin(deps, pinIdArg, 'setTags');
+  if (!pin) {
+    return;
+  }
+  const value = await vscode.window.showInputBox({
+    title: `Tags for line ${pin.line + 1}`,
+    prompt: 'Separate tags with commas or spaces. Leave empty to remove all tags.',
+    value: (pin.tags ?? []).join(', '),
+    placeHolder: 'review, api',
+    validateInput: (text) => {
+      const parsed = parseTags(text);
+      return parsed.ok ? undefined : parsed.message;
+    },
+  });
+  if (value === undefined) {
+    return;
+  }
+  const parsed = parseTags(value);
+  if (!parsed.ok) {
+    return;
+  }
+  const result = pinManager.setTags(pin.id, parsed.tags);
+  if (!result.ok) {
+    const notification = refusalNotification(result.reason, pinManager.stateSizeBytes());
+    if (notification) {
+      showNotification(notification);
+    } else {
+      logger.error(`setTags: refused (${result.reason}) for ${pin.id}`);
     }
   }
 }

@@ -43,7 +43,7 @@ export interface Pin {
   textPreview: string;
   status: PinStatus;
   note?: string;
-  tags?: string[];         // reserved
+  tags?: string[];
   createdAt: number;
   updatedAt: number;
   branch?: string;
@@ -142,6 +142,7 @@ export class PinManager implements vscode.Disposable {
   createPin(uri: string, line: number, textPreview: string, note?: string): Result<Pin>;
   removePin(pinId: string): Result<boolean>;
   setNote(pinId: string, note: string): Result<void>;
+  setTags(pinId: string, tags: readonly string[]): Result<void>;
 
   applyUpdates(uri: string, updates: readonly LineUpdate[]): void;
   setActiveBranch(folderUri: string, branch: string): void;
