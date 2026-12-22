@@ -6,7 +6,7 @@ wrong.
 **Source of truth:** this document for the process; `CHANGELOG.md` for what actually shipped.
 **Status:** implemented — the package, source tree, tests and tooling exist. The first release is
 prepared as version `1.0.0`; no version has been published yet. Marketplace publisher ID:
-`ShivamParab` (DEC-031).
+`ShivamParab`; extension identifier: `ShivamParab.pin-point-snippets` (DEC-031, DEC-032).
 
 ---
 
@@ -67,7 +67,7 @@ npm run compile
 npx vsce package
 ```
 
-Produces `pinpoint-<version>.vsix`.
+Produces `pin-point-snippets-<version>.vsix`.
 
 ### 3.1 `.vscodeignore`
 
@@ -132,7 +132,7 @@ Use a throwaway profile so Marketplace-installed extensions cannot mask a packag
 
 ```bash
 code --user-data-dir /tmp/pp-clean --extensions-dir /tmp/pp-clean-ext \
-     --install-extension pinpoint-<version>.vsix
+     --install-extension pin-point-snippets-<version>.vsix
 ```
 
 - [ ] The extension appears in the Extensions view.
@@ -148,13 +148,14 @@ code --user-data-dir /tmp/pp-clean --extensions-dir /tmp/pp-clean-ext \
 | Requirement | Detail |
 | :--- | :--- |
 | Marketplace publisher ID | `ShivamParab` in `package.json` (DEC-031) |
+| Extension identifier | `ShivamParab.pin-point-snippets` (ADR-0008) |
 | Personal Access Token | Azure DevOps PAT with **Marketplace → Manage** scope, 1-year expiry, stored in an environment variable or `vsce login`, never in the repo |
 | Verified publisher | The Marketplace badge requires domain verification; optional but affects trust |
 | Repository field | `repository` in `package.json` must point at the real URL, or the listing has no source link |
 
 ```bash
 npx vsce login <publisher>
-npx vsce publish --packagePath pinpoint-<version>.vsix
+npx vsce publish --packagePath pin-point-snippets-<version>.vsix
 ```
 
 Publishing an already-built `.vsix` is preferred over letting `vsce` rebuild: the artifact you tested is

@@ -7,8 +7,8 @@ capabilities, as contributed.
 the `contributes.configuration` object, which is deliberately **not duplicated here**.
 **Status:** implemented — the manifest, all seven commands, the `togglePin` keybinding, the
 `pinpointExplorer` view with its activity-bar container and three welcome states, and the tree menus
-exist. The first release is prepared as version `1.0.0`; Marketplace publisher ID is `ShivamParab`
-(DEC-031).
+exist. The first release is prepared as version `1.0.0`; Marketplace identifier is
+`ShivamParab.pin-point-snippets` (DEC-032).
 
 Why this document exists separately from the code: the manifest is the extension's public contract.
 Marketplace visibility, activation cost, and menu behavior are all decided here, and a wrong `when`
@@ -20,7 +20,7 @@ clause silently hides a command with no error anywhere.
 
 | Field | Value | Notes |
 | :--- | :--- | :--- |
-| `name` | `pinpoint` | Must match the repository name; used in settings keys and command prefixes |
+| `name` | `pin-point-snippets` | Marketplace identifier suffix; unique in the Marketplace, independent of the repository and command IDs |
 | `displayName` | `PinPoint` | Marketplace title |
 | `description` | `Branch-aware line pins that follow your edits.` | One sentence; shown in search |
 | `version` | `1.0.0` (first release candidate) | Semver per [release](../development/release.md) |
@@ -52,7 +52,7 @@ files are.
 
 ```json
 {
-  "name": "pinpoint",
+  "name": "pin-point-snippets",
   "displayName": "PinPoint",
   "description": "Branch-aware line pins that follow your edits.",
   "version": "1.0.0",
