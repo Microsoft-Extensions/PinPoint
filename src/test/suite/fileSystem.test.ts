@@ -112,6 +112,19 @@ suite('PinManager rename and delete (FS-01, FS-02)', () => {
     }
   });
 
+  test('P4-07: removing a folder notifies listeners so views and context keys re-sync', () => {
+    const manager = make();
+    try {
+      manager.createPin(file('src/a.ts'), 2, 'x');
+      const seen: string[] = [];
+      manager.onDidChangePins((e) => seen.push(`${e.reason}:${e.folderUri}`));
+      manager.setFolders([]);
+      assert.deepStrictEqual(seen, [`bulk:${root.toString()}`]);
+    } finally {
+      manager.dispose();
+    }
+  });
+
   test('FS-01: a rename onto a file with pins does not leave duplicate active lines', () => {
     const manager = make();
     try {

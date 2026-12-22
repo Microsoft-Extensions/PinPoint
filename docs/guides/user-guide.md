@@ -90,7 +90,7 @@ not a document.
 | Insert or delete lines **above** the pin | Moves by the same number of lines |
 | Type within the pinned line | Stays on the line; the note and highlight stay |
 | Select the whole line and replace it | Stays on the line, now pointing at the new content |
-| Delete the pinned line | Becomes **orphaned**: the pin is kept, shown dimmed, and its last known line is recorded |
+| Delete the pinned line | Becomes **orphaned**: the pin is kept, drawn as a cut, amber pin, and its last known line is recorded |
 | Undo the deletion | Returns to **active** at its original line |
 | Cut a block and paste it nearby | Follows the text if it is within the search radius (25 lines by default) |
 | Let a formatter rewrap code | Follows its text within the search radius |
@@ -99,7 +99,7 @@ not a document.
 
 Two things to internalize:
 
-- **Orphaned is not deleted.** A dimmed pin is a record with a line number you can still open. If the
+- **Orphaned is not deleted.** A cut, amber pin is a record with a line number you can still open. If the
   text comes back — an undo, a reverted merge — the pin re-activates by itself.
 - **PinPoint follows text only within a radius.** Pasting a pinned line 200 lines away leaves the pin
   orphaned rather than guessing. See [`pinpoint.searchRadiusLines`](../reference/settings.md#5-pinpointsearchradiuslines)
@@ -159,7 +159,7 @@ The folder level disappears entirely when the workspace has a single folder.
 | Status | How to tell | What to do |
 | :--- | :--- | :--- |
 | `active` | Solid pin, highlighted line | Nothing |
-| `orphaned` | Cut pin, dimmed, no highlight, "orphaned" in the tooltip | Open it, then pin the line you actually meant, and remove the orphan. Or undo the change that removed the line and it recovers itself |
+| `orphaned` | Cut amber pin, no highlight, "orphaned" in the tooltip | Open it, then pin the line you actually meant, and remove the orphan. Or undo the change that removed the line and it recovers itself |
 | `missing-file` | Warning icon, `missing` description | Restore or rename the file back, or remove the pin from the view. A file restored at the same path returns to `orphaned` and reconciles to `active` on its own |
 
 Orphaned pins keep their **last known line number**. That number may be past the end of a shortened

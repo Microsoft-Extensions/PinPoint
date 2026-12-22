@@ -171,6 +171,55 @@ suite('branch resolution (BR-01 … BR-10)', () => {
     }
   });
 
+  test('BR-11: a slow read that started first never overrides a newer answer', async () => {
+    const folder = folderFor(await makeTemp('race'));
+    const gates: ((r: BranchResolution) => void)[] = [];
+    const resolver = new GitBranchResolver({
+      logger,
+      folders: [folder],
+      watch: false,
+      resolve: () => new Promise<BranchResolution>((done) => gates.push(done)),
+    });
+    const emitted: string[] = [];
+    resolver.onDidChangeBranch((e) => emitted.push(e.branch));
+    try {
+      const slow = resolver.resolveFolder(folder, true);
+      const fast = resolver.resolveFolder(folder, true);
+      gates[1]({ branch: 'feature/new', reason: 'ok' });
+      await fast;
+      gates[0]({ branch: 'main', reason: 'ok' });
+      await slow;
+      assert.strictEqual(resolver.getBranch(folder.uri.toString()), 'feature/new');
+      assert.deepStrictEqual(emitted, ['feature/new']);
+    } finally {
+      resolver.dispose();
+    }
+  });
+
+  test('BR-12: a read that finishes after its folder was removed changes nothing', async () => {
+    const folder = folderFor(await makeTemp('removed'));
+    let finish: (r: BranchResolution) => void = () => {};
+    const resolver = new GitBranchResolver({
+      logger,
+      folders: [folder],
+      watch: false,
+      resolve: () => new Promise<BranchResolution>((done) => (finish = done)),
+    });
+    let emitted = 0;
+    resolver.onDidChangeBranch(() => emitted++);
+    try {
+      const reading = resolver.resolveFolder(folder, true);
+      // What onDidChangeWorkspaceFolders does for a removed folder.
+      (resolver as unknown as { removeFolder(key: string): void }).removeFolder(folder.uri.toString());
+      finish({ branch: 'main', reason: 'ok' });
+      await reading;
+      assert.strictEqual(resolver.getBranch(folder.uri.toString()), 'default');
+      assert.strictEqual(emitted, 0);
+    } finally {
+      resolver.dispose();
+    }
+  });
+
   test('BR-10: a branch switch with an empty profile emits bulk but writes no empty bucket', async () => {
     const root = await makeTemp('empty-switch');
     await makeRepo(root, 'main');

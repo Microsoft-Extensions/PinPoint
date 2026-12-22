@@ -279,6 +279,8 @@ export class GitBranchResolver implements vscode.Disposable {
   private readonly watcherKeys = new Map<string, string[]>();
   private readonly timers = new Map<string, Timer>();
   private readonly pending = new Set<string>();
+  /** Bumped when a read starts; a read that finishes behind a newer one is dropped. */
+  private readonly generation = new Map<string, number>();
   private readonly subscriptions: vscode.Disposable[] = [];
   private readonly emitter = new vscode.EventEmitter<BranchChange>();
   private disposed = false;
@@ -359,8 +361,9 @@ export class GitBranchResolver implements vscode.Disposable {
     if (!force && cached && this.clock() - cached.resolvedAt < this.staleMs) {
       return { branch: cached.branch, reason: 'ok', ...(cached.gitDir ? { gitDir: cached.gitDir } : {}) };
     }
+    const generation = this.nextGeneration(key);
     const result = await this.read(folder);
-    return this.apply(key, folder, result);
+    return this.apply(key, folder, result, generation);
   }
 
   /** Re-resolves every folder; a branch that did not change emits nothing. */
@@ -405,11 +408,22 @@ export class GitBranchResolver implements vscode.Disposable {
     }
   }
 
+  private nextGeneration(key: string): number {
+    const next = (this.generation.get(key) ?? 0) + 1;
+    this.generation.set(key, next);
+    return next;
+  }
+
   private apply(
     key: string,
     folder: vscode.WorkspaceFolder,
     result: BranchResolution,
+    generation: number,
   ): BranchResolution {
+    if (this.generation.get(key) !== generation) {
+      // A newer read started (or the folder was removed) while this one ran: its answer wins.
+      return { ...result, branch: this.getBranch(key) };
+    }
     const cached = this.cache.get(key);
     if (result.reason === 'read-error') {
       // Never cache or emit a transient fallback (§5); pins stay where they were.
@@ -456,11 +470,15 @@ export class GitBranchResolver implements vscode.Disposable {
       this.pending.delete(key);
       return;
     }
+    const generation = this.nextGeneration(key);
     try {
       const result = await this.read(folder);
-      this.apply(key, folder, result);
+      this.apply(key, folder, result, generation);
     } finally {
-      this.pending.delete(key);
+      // A newer git event re-armed the debounce: the switch window is still open.
+      if (!this.timers.has(key)) {
+        this.pending.delete(key);
+      }
     }
   }
 
@@ -477,6 +495,7 @@ export class GitBranchResolver implements vscode.Disposable {
     this.disposeWatchers(key);
     this.pending.delete(key);
     this.cache.delete(key);
+    this.generation.delete(key);
     this.folders.delete(key);
   }
 

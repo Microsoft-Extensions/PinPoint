@@ -109,12 +109,12 @@ inspected manually.
 
 ---
 
-## 3. Pins Are Dimmed
+## 3. Pins Turned Amber
 
-### A pin went dim after I deleted a block
+### A pin turned amber after I deleted a block
 
-**Not a bug.** The pinned line was removed, so the pin is `orphaned`. It is kept deliberately, with
-its last known line.
+**Not a bug.** The pinned line was removed, so the pin is `orphaned` and is drawn as an amber pin with
+a gap through its head. It is kept deliberately, with its last known line.
 
 **Fix:** undo the deletion and it returns to active on its own. Otherwise open it, re-pin the line you
 meant, and remove the orphan.

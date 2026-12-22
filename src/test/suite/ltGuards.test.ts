@@ -111,6 +111,16 @@ suite('LineTracker batch guards', () => {
     t.dispose();
   });
 
+  test('LT-15: a reopened document starts a new version sequence', () => {
+    const pins = new FakePins([pinAt('p', 10)]);
+    const { tracker: t } = tracker(pins);
+    assert.strictEqual(t.applyBatch(batch(50, [edit(0, 0, 0, 0, 'x\n')], numbered(20))), true);
+    t.forget(URI); // what onDidCloseTextDocument / onDidOpenTextDocument do
+    assert.strictEqual(t.applyBatch(batch(2, [edit(0, 0, 0, 0, 'x\n')], numbered(21))), true);
+    assert.strictEqual(pins.applied.length, 2);
+    t.dispose();
+  });
+
   test('empty change sets and pin-less documents do no work', () => {
     const empty = new FakePins([]);
     const { tracker: t } = tracker(empty);

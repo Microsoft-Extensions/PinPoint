@@ -20,7 +20,7 @@ Three layers, each proving something the others cannot.
 
 | Layer | Runs in | Proves | Cost |
 | :--- | :--- | :--- | :--- |
-| **Unit** | Plain Node, no VS Code | Arithmetic, parsing, selection rules, validation | Milliseconds |
+| **Unit** | The same VS Code test host; no editor, documents or files | Arithmetic, parsing, selection rules, validation | Milliseconds |
 | **Integration** | Extension Development Host | Real documents, real files, events, decorations, persistence | Seconds |
 | **Manual** | A human with themed editors and remote targets | Appearance, contrast, perceived latency, platform quirks | Minutes |
 
@@ -47,7 +47,7 @@ runner.
 | `src/test/runTest.ts` | Downloads/launches VS Code, passes the fixture root |
 | `src/test/suite/index.ts` | Mocha setup, globs `suite/**/*.test.js` and `unit/**/*.test.js` |
 | `src/test/suite/` | Integration tests (`lt`, `fs`, `br`, `ui`, `tv`, `commands`, `config`) |
-| `src/test/unit/` | Pure tests, run by the same Mocha process but with no host dependency |
+| `src/test/unit/` | Pure tests, run by the same Mocha process. Some modules under test import `vscode` values, so they still need the host |
 | `.vscode-test/` | Downloaded VS Code; gitignored |
 
 Integration tests run inside the host, so they are `.js` in `out/test/` after compilation. Unit tests
@@ -149,6 +149,8 @@ Detailed expected results are in [line tracking §11](../architecture/line-track
 | LT-11 | Pinned text moved beyond the radius | Unit |
 | LT-12 | Re-anchor target already occupied | Unit |
 | LT-13 | Same batch delivered twice | Unit |
+| LT-14 | Pinned line longer than the preview cap | Unit |
+| LT-15 | Version guard reset when a document reopens | Unit |
 
 ### 5.2 File system — 2 tests
 
@@ -177,6 +179,8 @@ Implemented in `src/test/suite/branchResolver.test.ts` and `src/test/unit/branch
 | BR-08 | Unreadable `HEAD` keeps the last branch | Integration |
 | BR-09 | Slashes, unicode, trailing newline | Unit |
 | BR-10 | Branch switch with an empty profile | Integration |
+| BR-11 | Out-of-order branch reads | Integration |
+| BR-12 | Read finishing after folder removal | Integration |
 
 ### 5.4 Visual layer — 9 tests
 
@@ -195,6 +199,7 @@ Implemented in `src/test/suite/codeLens.test.ts`, `src/test/suite/decoration.tes
 | UI-07 | Light, dark, and high-contrast legibility | **Manual** (with a source-guard unit test) |
 | UI-08 | 40 rapid keystrokes produce one render | Unit |
 | UI-09 | Assets resolve through `extensionUri` on a remote target | Unit |
+| UI-10 | Note renders at the end of the line | **Manual** (decorations cannot be read back through the API) |
 
 ### 5.5 Tree view — 9 tests
 
@@ -211,8 +216,22 @@ Implemented in `src/test/suite/treeView.test.ts`.
 | TV-07 | Badge hides at zero and shows the count | Integration |
 | TV-08 | Branch switch updates the tree without losing expansion | Integration |
 | TV-09 | A note containing a command link is escaped | Unit |
+| TV-10 | A row for a pin removed before refresh offers no actions | Integration |
 
-### 5.6 Out of matrix
+### 5.6 Pin tags — 5 tests
+
+Unit tests in `src/test/unit/tags.test.ts`; integration tests in `src/test/suite/pinManager.test.ts`
+and `src/test/suite/persistence.test.ts`.
+
+| ID | Scenario | Layer |
+| :--- | :--- | :--- |
+| TG-01 | Input is split, stripped of `#`, lowercased and de-duplicated | Unit |
+| TG-02 | Over-limit tag count or length is an error, not truncation | Unit |
+| TG-03 | `setTags` sets, replaces and clears tags | Integration |
+| TG-04 | `setTags` is refused in read-only mode | Integration |
+| TG-05 | Tags survive a save and reload | Integration |
+
+### 5.7 Out of matrix
 
 These suites back no single ID but guard behavior the matrix does not name:
 
@@ -237,7 +256,7 @@ These suites back no single ID but guard behavior the matrix does not name:
 | `gitBranchResolver` pure helpers | 100% branch | Small, total functions |
 | Everything else | ≥ 80% statements | Floor, not a goal |
 
-Coverage is reported in CI but does not fail the build below the floor except for the two 100% targets.
+These are targets. Coverage is not measured yet: no coverage tool is configured in `package.json` or CI.
 Chasing a percentage with assertion-free tests is worse than a lower number with real ones.
 
 Not counted: `extension.ts` wiring, generated `out/`, and test files themselves.
@@ -299,72 +318,20 @@ practical to trigger manually.
 
 ## 8. CI
 
-```yaml
-name: ci-implementation
-on: [push, pull_request]
-
-permissions:
-  contents: read
-
-jobs:
-  lint:
-    name: ESLint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-
-  test:
-    name: Test (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run compile
-      - name: Test (Linux)
-        if: runner.os == 'Linux'
-        run: xvfb-run -a npm test
-      - name: Test (Windows/macOS)
-        if: runner.os != 'Linux'
-        run: npm test
-
-  docs:
-    name: Docs
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-      - run: node scripts/check-docs.mjs
-      - run: npx --yes markdownlint-cli2@0.13.0
-```
+The workflow is [`ci-implementation.yaml`](../../.github/workflows/ci-implementation.yaml). It runs a
+branch-policy check, lint, the test matrix, packaging, the docs checks, and SonarQube Cloud and Semgrep
+scans. Actions are pinned to commit SHAs.
 
 | Decision | Reason |
 | :--- | :--- |
-| Three operating systems | Path separators, file watching, and case sensitivity differ; BR-05 fails only on Windows if the URI normalization is wrong |
+| Three operating systems for `main` | Path separators, file watching, and case sensitivity differ; BR-05 fails only on Windows if the URI normalization is wrong. Feature PRs and `dev` run Ubuntu only for fast feedback; the release PR into `main` runs all three, so a platform bug blocks the release, not every PR |
 | `fail-fast: false` | One platform's quirk must not hide the others |
 | `npm ci` | Reproducible; `npm install` can mutate the lockfile |
 | Lint in its own job on Linux | It does not depend on the OS matrix, and running it once shortens feedback |
 | No cache of `.vscode-test` initially | The download is fast enough; caching it is an optimization for later |
 | Docs in their own job | Documentation checks must not be able to fail the test matrix, or vice versa |
 
-The same workflow also runs a SonarQube Cloud scan and a Semgrep scan; both are quality jobs that do
-not gate the test matrix. The full file is
-[`ci-implementation.yaml`](../../.github/workflows/ci-implementation.yaml).
+The SonarQube Cloud and Semgrep scans are quality jobs that do not gate the test matrix.
 
 ---
 

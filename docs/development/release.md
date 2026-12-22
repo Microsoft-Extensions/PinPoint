@@ -4,9 +4,9 @@
 wrong.
 **Audience:** Contributor with publish rights.
 **Source of truth:** this document for the process; `CHANGELOG.md` for what actually shipped.
-**Status:** implemented — the package, source tree, tests and tooling exist. Release
-**Not started**; `publisher` is still the placeholder `OWNER` and no version has been published
-(DEC-010).
+**Status:** implemented — the package, source tree, tests and tooling exist. The first release is
+prepared as version `1.0.0`; no version has been published yet. Marketplace publisher ID:
+`ShivamParab` (DEC-031).
 
 ---
 
@@ -34,7 +34,12 @@ matching heading in the same commit.
 
 Run in order. Do not skip 3 or 7.
 
-1. **`main` is green** on all three CI platforms.
+1. **`dev` is green**, and the release PR into `main` passes on all three CI platforms (feature PRs run Ubuntu only). Releases reach `main` only by a pull request
+   from `dev` (or `hotfix/*`); the merge runs `.github/workflows/release.yaml`, which runs lint and the
+   test suite, packages, publishes the same `.vsix`, tags `v<version>` and creates the GitHub release. It publishes only when
+   the `VSCE_PAT` secret is set on the `marketplace` environment and `publisher` is not `OWNER`, and
+   skips a version that is already tagged. `VSCE_PAT` is exposed only to the publish steps, never to
+   `npm ci`.
 2. **Docs are current** — the behavior you are shipping matches its document. If the PR changed
    behavior, the doc changed in that PR.
 3. **Manual QA** from [testing §7](testing.md#7-manual-qa-checklist) on a packaged build, not the
@@ -69,6 +74,9 @@ Produces `pinpoint-<version>.vsix`.
 ```
 .vscode/**
 .github/**
+.claude/**
+.agents/**
+.commandcode/**
 src/**
 docs/**
 scripts/**
@@ -81,6 +89,12 @@ tsconfig.json
 eslint.config.*
 .markdownlint-cli2.jsonc
 .vscode-test/**
+AGENTS.md
+CLAUDE.md
+SECURITY.md
+SUPPORT.md
+CODE_OF_CONDUCT.md
+.gitignore
 ```
 
 | Pattern | Why |
@@ -92,6 +106,8 @@ eslint.config.*
 | `scripts/**` | Documentation checks are development tooling |
 | `node_modules/**` | Runtime `dependencies` is empty; anything here is dev-only |
 | `.vscode-test/**` | Downloaded VS Code must never ship |
+| `.claude/**`, `.agents/**`, `.commandcode/**`, `AGENTS.md`, `CLAUDE.md` | Agent instructions are repository tooling |
+| `SECURITY.md`, `SUPPORT.md`, `CODE_OF_CONDUCT.md` | Repository community files; the Marketplace links to the repository instead |
 
 Do **not** ignore `README.md`, `CHANGELOG.md`, `LICENSE`, or `media/`. `vsce` reads the first three for
 the listing, and `media/` contains icons the extension loads at runtime.
@@ -131,7 +147,7 @@ code --user-data-dir /tmp/pp-clean --extensions-dir /tmp/pp-clean-ext \
 
 | Requirement | Detail |
 | :--- | :--- |
-| Publisher ID | Replaces `OWNER` everywhere (DEC-010). Without it, publish fails |
+| Marketplace publisher ID | `ShivamParab` in `package.json` (DEC-031) |
 | Personal Access Token | Azure DevOps PAT with **Marketplace → Manage** scope, 1-year expiry, stored in an environment variable or `vsce login`, never in the repo |
 | Verified publisher | The Marketplace badge requires domain verification; optional but affects trust |
 | Repository field | `repository` in `package.json` must point at the real URL, or the listing has no source link |

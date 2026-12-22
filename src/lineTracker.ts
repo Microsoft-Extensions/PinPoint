@@ -169,6 +169,18 @@ export function findNearestMatch(
   return findNearestIn(arraySource(lines), preview, expected, radius, claimed);
 }
 
+/**
+ * True when `lineText` is the line `preview` was taken from. A preview cut short with `…`
+ * (`normalizePreview`, or the size budget's smaller cap) matches a line that truncates to it.
+ */
+export function previewMatches(lineText: string, preview: string): boolean {
+  const flat = normalizePreview(lineText, Number.MAX_SAFE_INTEGER);
+  if (flat === preview) {
+    return true;
+  }
+  return preview.endsWith('…') && normalizePreview(lineText, preview.length) === preview;
+}
+
 export function findNearestIn(
   source: TextSource,
   preview: string,
@@ -185,7 +197,7 @@ export function findNearestIn(
   const high = Math.min(source.lineCount - 1, expectedLine + radius);
   const candidates: number[] = [];
   for (let line = low; line <= high; line++) {
-    if (!claimed.has(line) && source.lineText(line).trim() === preview) {
+    if (!claimed.has(line) && previewMatches(source.lineText(line), preview)) {
       candidates.push(line);
     }
   }
@@ -232,7 +244,7 @@ export function reconcile(
 
   const updateOf = (pin: Pin): LineUpdate | undefined => result.get(pin.id);
   const textAt = (line: number): string =>
-    line >= 0 && line < source.lineCount ? source.lineText(line).trim() : '';
+    line >= 0 && line < source.lineCount ? source.lineText(line) : '';
 
   for (const pin of pins) {
     const update = updateOf(pin);
@@ -259,7 +271,7 @@ export function reconcile(
       claimed.add(update.line);
       continue;
     }
-    if (textAt(update.line) !== pin.textPreview) {
+    if (!previewMatches(textAt(update.line), pin.textPreview)) {
       drifts.push(pin);
       continue;
     }
@@ -275,7 +287,11 @@ export function reconcile(
 
   // Job 1: a covered pin is a candidate; its text may have moved rather than vanished.
   for (const pin of candidates) {
-    const update = updateOf(pin)!;
+    const update = updateOf(pin);
+    if (!update) {
+      continue;
+    }
+    // §5.1: first match wins; an occupied match orphans the mover (LT-12).
     const target = findNearestIn(source, pin.textPreview, update.line, options.radius, new Set());
     if (target === undefined || claimed.has(target)) {
       update.status = 'orphaned';
@@ -288,7 +304,11 @@ export function reconcile(
 
   // Job 2: retry orphans so undo and paste-back restore them.
   for (const pin of orphans) {
-    const update = updateOf(pin)!;
+    const update = updateOf(pin);
+    if (!update) {
+      continue;
+    }
+    // §5.1: first match wins; an occupied match orphans the mover (LT-12).
     const target = findNearestIn(source, pin.textPreview, update.line, options.radius, new Set());
     if (target === undefined || claimed.has(target)) {
       update.status = 'orphaned';
@@ -305,8 +325,8 @@ export function reconcile(
   const driftSkipped = driftDisabled || (driftLimited && options.changedLines === undefined);
   if (!driftSkipped) {
     for (const pin of drifts) {
-      const update = updateOf(pin)!;
-      if (driftLimited && !options.changedLines?.has(update.line)) {
+      const update = updateOf(pin);
+      if (!update || (driftLimited && !options.changedLines?.has(update.line))) {
         continue;
       }
       const target = findNearestIn(source, pin.textPreview, update.line, options.radius, new Set());
@@ -318,7 +338,7 @@ export function reconcile(
     }
   }
 
-  return { updates: updates.map((u) => result.get(u.pinId)!), driftSkipped };
+  return { updates: updates.map((u) => result.get(u.pinId) ?? u), driftSkipped };
 }
 
 /** The slice of `PinManager` this module needs; keeps the tracker testable without a registry. */
@@ -358,7 +378,7 @@ export class LineTracker implements vscode.Disposable {
   private readonly radiusFor: (uri: string) => number;
   private readonly isBranchPending: (uri: string) => boolean;
   private readonly lastProcessedVersion = new Map<string, number>();
-  private readonly subscription: vscode.Disposable;
+  private readonly subscriptions: vscode.Disposable[];
   private slowPathCount = 0;
   private driftNoticeLogged = false;
 
@@ -368,7 +388,17 @@ export class LineTracker implements vscode.Disposable {
     this.logger = deps.logger;
     this.radiusFor = deps.radiusFor ?? (() => this.config.searchRadiusLines);
     this.isBranchPending = deps.isBranchPending ?? (() => false);
-    this.subscription = vscode.workspace.onDidChangeTextDocument((event) => this.handle(event));
+    this.subscriptions = [
+      vscode.workspace.onDidChangeTextDocument((event) => this.handle(event)),
+      // A reopened document is a new model whose version restarts at 1 (LT-15).
+      vscode.workspace.onDidOpenTextDocument((doc) => this.forget(doc.uri.toString())),
+      vscode.workspace.onDidCloseTextDocument((doc) => this.forget(doc.uri.toString())),
+    ];
+  }
+
+  /** Drops the version guard for `uri`, so the next model's first batch is accepted. */
+  forget(uri: string): void {
+    this.lastProcessedVersion.delete(uri);
   }
 
   handle(event: vscode.TextDocumentChangeEvent): void {
@@ -471,7 +501,7 @@ export class LineTracker implements vscode.Disposable {
   }
 
   dispose(): void {
-    this.subscription.dispose();
+    this.subscriptions.forEach((s) => s.dispose());
     this.lastProcessedVersion.clear();
   }
 }
@@ -496,7 +526,7 @@ export function searchDocument(
       const exact =
         pin.line >= 0 &&
         pin.line < source.lineCount &&
-        source.lineText(pin.line).trim() === pin.textPreview &&
+        previewMatches(source.lineText(pin.line), pin.textPreview) &&
         !claimed.has(pin.line);
       const target = exact
         ? pin.line

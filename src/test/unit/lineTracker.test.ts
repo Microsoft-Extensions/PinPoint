@@ -6,6 +6,7 @@ import {
   computeUpdates,
   findNearestMatch,
   isCovered,
+  previewMatches,
   mapInside,
   rangesOverlap,
   reconcile,
@@ -14,7 +15,7 @@ import {
   toChangeInfo,
   type ChangeInfo,
 } from '../../lineTracker';
-import type { Pin } from '../../pinManager';
+import { normalizePreview, type Pin } from '../../pinManager';
 
 /** Unit layer: no vscode values, no editor, no clock (testing.md §1). */
 function change(sl: number, sc: number, el: number, ec: number, text = ''): ChangeInfo {
@@ -280,6 +281,38 @@ suite('reconciliation', () => {
     ], after);
     assert.strictEqual(r.get('p')?.status, 'active');
     assert.strictEqual(r.get('p')?.line, 13);
+  });
+
+  test('LT-14: a truncated long-line preview still matches its line', () => {
+    const long = `const value = ${'x'.repeat(300)};`;
+    assert.strictEqual(previewMatches(long, normalizePreview(long)), true);
+    assert.strictEqual(previewMatches(`  ${long}  `, normalizePreview(long, 100)), true);
+    assert.strictEqual(previewMatches(`const other = ${'x'.repeat(300)};`, normalizePreview(long)), false);
+    assert.strictEqual(previewMatches('short line', 'short line'), true);
+    assert.strictEqual(previewMatches('short', 'short line'), false);
+  });
+
+  test('LT-14: cut and paste of a long pinned line is re-anchored', () => {
+    const long = `const value = ${'x'.repeat(300)};`;
+    const before = numbered(30);
+    before[5] = long;
+    const after = before.filter((_, i) => i !== 5);
+    after.splice(13, 0, long);
+    const r = run([pinAt('p', 5, normalizePreview(long))], [
+      change(5, 0, 6, 0),
+      change(13, 0, 13, 0, `${long}\n`),
+    ], after);
+    assert.strictEqual(r.get('p')?.status, 'active');
+    assert.strictEqual(r.get('p')?.line, 13);
+  });
+
+  test('LT-14: a branch-switch search keeps a long pinned line in place', () => {
+    const long = `const value = ${'x'.repeat(300)};`;
+    const lines = numbered(20);
+    lines[5] = long;
+    const [u] = searchDocument([pinAt('p', 5, normalizePreview(long))], arraySource(lines), 25);
+    assert.strictEqual(u.status, 'active');
+    assert.strictEqual(u.line, 5);
   });
 
   test('LT-07: drift correction follows text moved by a formatter', () => {

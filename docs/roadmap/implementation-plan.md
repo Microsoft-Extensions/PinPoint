@@ -18,12 +18,7 @@ detached HEAD, debounced watchers with focus/staleness fallbacks), branch switch
 Remaining gate items are the manual themed-window check, the strict 200-pin measurement, the phase
 demos, and the three-OS CI run.
 
-The plan for writing the documentation is separate:
-[documentation suite plan](../PinPoint%20Documentation%20Suite%20Plan.md).
-
-This roadmap owns task IDs, per-task tests, and status. The phase boundaries, entry and exit gates, and
-demo scripts for executing it are in the
-[build plan](../PinPoint%20Implementation%20Plan.md).
+This roadmap owns task IDs, per-task tests, status, and phase gates.
 
 ---
 
@@ -59,7 +54,7 @@ demo scripts for executing it are in the
 | P1-04 | Persistence: single `pinpoint.state` key, decode/validate/migrate, debounced flush, flush on deactivate | [data model §2, §4, §5](../architecture/data-model.md#2-persisted-state) | Round-trip, corrupt-blob quarantine, newer-major read-only | Done |
 | P1-05 | `LineTracker` position mapping: `covered` predicate and the §3.2 table | [line tracking §3](../architecture/line-tracking.md#3-position-mapping) | LT-00, LT-01, LT-02, LT-03, LT-05, LT-09 | Done |
 | P1-06 | Reconciliation: candidate resolution, orphan retry, drift correction, preview maintenance | [line tracking §5](../architecture/line-tracking.md#5-reconciliation) | LT-04, LT-06, LT-07, LT-08, LT-10, LT-11, LT-12 | Done |
-| P1-07 | Commands `pinpoint.togglePin` and `pinpoint.jumpTo` (palette-only, no UI yet) | [commands](../reference/commands.md) | Manual: pin, edit above, jump lands on the right line | Done |
+| P1-07 | Commands `pinpoint.togglePin` and `pinpoint.jumpTo` (palette, keybinding, CodeLens and tree) | [commands](../reference/commands.md) | Manual: pin, edit above, jump lands on the right line | Done |
 | P1-08 | Idempotency guard on `document.version`; single `applyUpdates` call per batch | [line tracking §7](../architecture/line-tracking.md#7-ordering-idempotency-and-failure) | LT-13 | Done |
 | P1-09 | Unit harness with `@vscode/test-electron`; first LT tests running in CI | [testing](../development/testing.md) | CI green | Done |
 
@@ -88,7 +83,7 @@ kill test, the reload check and the three-OS CI run are manual/CI steps and are 
 | P2-05 | `RenderScheduler`: decoration and CodeLens lanes, coalescing per URI | [visual layer §6](../architecture/visual-layer.md#6-redraw-scheduler) | UI-08 | Done |
 | P2-06 | `pinpoint.decorationStyle` and `pinpoint.showCodeLens` settings, live re-render | [settings](../reference/settings.md) | UI-05, UI-06 | Done |
 | P2-07 | Theme pass: no literal colours outside assets; high-contrast check | [visual layer §8](../architecture/visual-layer.md#8-theme-and-contrast) | UI-07 | In progress |
-| P2-08 | Performance instrumentation: p95 budgets logged to the output channel | [visual layer §9](../architecture/visual-layer.md#9-performance-budget) | 200 pins < 8 ms p95 | Done |
+| P2-08 | Performance instrumentation: p95 budgets logged to the output channel | [visual layer §9](../architecture/visual-layer.md#9-performance-budget) | 200 pins < 8 ms p95 | In progress (instrumentation done; the strict measurement is open) |
 
 **Exit criteria**
 
@@ -169,7 +164,7 @@ later cleanup. Each is listed so it cannot be quietly dropped.
 | C2 | Read `.git/HEAD` through `vscode.workspace.fs`, not `fs/promises`; handle `.git` as a file | P4-01 | Done |
 | C3 | Branch keying is per folder, not one global active branch | P1-03, P4-04 | Done |
 | C4 | Detached HEAD resolves to `detached`, not `detached-<sha7>` | P4-02 | Done |
-| C5 | `column` and `tags` are reserved, not implemented; no UI promises them | P1-03 | Done |
+| C5 | `column` is reserved, not implemented; `tags` were reserved until [ADR-0007](../decisions/0007-user-editable-pin-tags.md) | P1-03 | Done |
 | C6 | Replace per-batch state snapshots with reconciliation from document text | P1-06 | Done |
 | C7 | Watch `.git/HEAD` but do not trust it; add focus and staleness fallbacks | P4-03 | Done |
 
@@ -206,7 +201,7 @@ A task is complete when all of the following hold:
 
 | Work | Where it is planned |
 | :--- | :--- |
-| Writing this documentation set | [Documentation suite plan](../PinPoint%20Documentation%20Suite%20Plan.md) |
+| Writing this documentation set | [Documentation index](../README.md) |
 | Test definitions and the harness | [testing](../development/testing.md) (documentation Phase 6) |
 | Publishing to the Marketplace | [release](../development/release.md) (documentation Phase 6) |
 

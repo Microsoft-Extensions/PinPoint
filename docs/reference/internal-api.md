@@ -43,7 +43,7 @@ export interface Pin {
   textPreview: string;
   status: PinStatus;
   note?: string;
-  tags?: string[];         // reserved
+  tags?: string[];
   createdAt: number;
   updatedAt: number;
   branch?: string;
@@ -142,6 +142,7 @@ export class PinManager implements vscode.Disposable {
   createPin(uri: string, line: number, textPreview: string, note?: string): Result<Pin>;
   removePin(pinId: string): Result<boolean>;
   setNote(pinId: string, note: string): Result<void>;
+  setTags(pinId: string, tags: readonly string[]): Result<void>;
 
   applyUpdates(uri: string, updates: readonly LineUpdate[]): void;
   setActiveBranch(folderUri: string, branch: string): void;
@@ -179,7 +180,7 @@ whatever the tracker proposes.
 | `applyRenames` | Rewrites `uri`/`relativePath` for every pin at or beneath a renamed path, across all buckets; a colliding active pin is demoted to `orphaned`; emits `moved` per affected folder and returns the affected URIs |
 | `markMissing` | Sets `missing-file` on every pin beneath a deleted path, keeping line and record; emits `status` and returns the affected URIs |
 | `clearMissing` | Moves `missing-file` back to `orphaned` when `exists(uri)` is true, so a restore reconciles instead of staying stuck |
-| `flush` | Serialized: a second call while a write is in flight awaits the in-flight write and then returns. Never rejects; a failure is logged and leaves the document dirty so the next mutation retries |
+| `flush` | Serialized: a second call while a write is in flight awaits the in-flight write, then writes again if changes arrived meanwhile. Never rejects; a failure is logged, leaves the document dirty, and is retried up to three times with backoff, then again on the next mutation |
 | `dispose` | Cancels the flush timer, performs a final synchronous write attempt, removes listeners |
 
 ### 3.1 Guarantees
@@ -709,9 +710,9 @@ already torn down.
 | `clock` | `PinManager` | Deterministic timestamps |
 | `idFactory` | `PinManager` | Stable ids in snapshots |
 | `storage` | `PinManager` | An in-memory `Memento` fake |
-| Pure mapping functions | `LineTracker` | LT-00…LT-13 without an editor for the arithmetic cases |
+| Pure mapping functions | `LineTracker` | LT-00…LT-15 without an editor for the arithmetic cases |
 | `parseHead`, `resolveGitDir`, `isValidBranchName` | `GitBranchResolver` | BR-03, BR-05…BR-09 without a repository |
-| Injected `resolve`, `clock`, `watch: false` | `GitBranchResolver` | BR-02, BR-08, BR-10 without a watcher |
+| Injected `resolve`, `clock`, `watch: false` | `GitBranchResolver` | BR-02, BR-08, BR-10–BR-12 without a watcher |
 | `applyRenames`, `markMissing`, `clearMissing` | `PinManager` | FS-01, FS-02 without a file system |
 | `isUriWithin`, `remapUri` | `uriUtils` | Rename mapping without a file system |
 | `CommandDeps` | `registerCommands` | Command tests with fake manager and view |

@@ -2,9 +2,10 @@
   "name": "pinpoint",
   "displayName": "PinPoint",
   "description": "Branch-aware line pins that follow your edits.",
-  "version": "0.0.0",
-  "publisher": "OWNER",
+  "version": "1.0.0",
+  "publisher": "ShivamParab",
   "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/Microsoft-Extensions/PinPoint.git" },
   "engines": { "vscode": "^1.85.0" },
   "categories": ["Other"],
   "keywords": ["pins", "bookmarks", "line", "todo", "git", "branch"],
@@ -41,6 +42,12 @@
         "icon": "$(edit)"
       },
       {
+        "command": "pinpoint.setTags",
+        "title": "Set Tags",
+        "category": "PinPoint",
+        "icon": "$(tag)"
+      },
+      {
         "command": "pinpoint.removePin",
         "title": "Remove Pin",
         "category": "PinPoint",
@@ -74,6 +81,11 @@
         },
         {
           "command": "pinpoint.setNote",
+          "when": "view == pinpointExplorer && viewItem =~ /^pinpoint\\.pin\\./",
+          "group": "inline"
+        },
+        {
+          "command": "pinpoint.setTags",
           "when": "view == pinpointExplorer && viewItem =~ /^pinpoint\\.pin\\./",
           "group": "inline"
         },
@@ -185,6 +197,7 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "lint": "eslint src",
+    "pretest": "npm run compile",
     "test": "node ./out/test/runTest.js",
     "package": "vsce package"
   },

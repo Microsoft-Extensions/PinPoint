@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import * as vscode from 'vscode';
 import type { Logger } from './log';
+import { isValidTagList } from './tags';
 import { isUriWithin, remapUri, type UriRename } from './uriUtils';
 
 export type PinStatus = 'active' | 'orphaned' | 'missing-file';
@@ -70,6 +71,7 @@ interface FolderState {
 export const STATE_KEY = 'pinpoint.state';
 export const STATE_VERSION = '1.0.0';
 export const FLUSH_DELAY_MS = 500;
+const MAX_WRITE_RETRIES = 3;
 export const BUDGET_WARN_BYTES = 128 * 1024;
 export const BUDGET_MAX_BYTES = 512 * 1024;
 export const REDUCED_PREVIEW_LENGTH = 100;
@@ -231,7 +233,7 @@ function decodePin(
     relativePath: typeof raw.relativePath === 'string' ? raw.relativePath : '',
     line: raw.line,
     column: 0,
-    textPreview: typeof raw.textPreview === 'string' ? raw.textPreview : '',
+    textPreview: typeof raw.textPreview === 'string' ? normalizePreview(raw.textPreview) : '',
     status,
     createdAt,
     updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : createdAt,
@@ -242,11 +244,7 @@ function decodePin(
   } else {
     delete pin.note;
   }
-  if (
-    Array.isArray(raw.tags) &&
-    raw.tags.length <= 10 &&
-    raw.tags.every((t) => typeof t === 'string' && t.length <= 32)
-  ) {
+  if (isValidTagList(raw.tags)) {
     pin.tags = raw.tags;
   } else {
     delete pin.tags;
@@ -267,7 +265,11 @@ export class PinManager implements vscode.Disposable {
   private readOnly = false;
   private dirty = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private inflight: Promise<void> | undefined;
+  private inflight: Promise<boolean> | undefined;
+  /** Resolves false when a corrupt state could not be backed up; nothing is written then. */
+  private backup: Promise<boolean> | undefined;
+  private retries = 0;
+  private disposed = false;
   private budgetWarned = false;
 
   readonly onDidChangePins: vscode.Event<PinChangeEvent> = this.emitter.event;
@@ -306,8 +308,12 @@ export class PinManager implements vscode.Disposable {
     if (decoded.mode === 'corrupt') {
       const key = `${STATE_KEY}.backup.${new Date(this.clock()).toISOString()}`;
       this.logger.error(`stored pin state is corrupt; quarantined under "${key}"`);
-      Promise.resolve(this.storage.update(key, raw)).catch((err) =>
-        this.logger.error('could not quarantine corrupt pin state', err),
+      this.backup = Promise.resolve(this.storage.update(key, raw)).then(
+        () => true,
+        (err: unknown) => {
+          this.logger.error('could not quarantine corrupt pin state; pins will not be saved', err);
+          return false;
+        },
       );
       return;
     }
@@ -427,11 +433,22 @@ export class PinManager implements vscode.Disposable {
         this.retained.set(key, state);
       }
     }
+    const changed = [...this.folders.keys(), ...next.keys()].filter(
+      (key) => this.folders.has(key) !== next.has(key),
+    );
     this.folders.clear();
     for (const [key, state] of next) {
       this.folders.set(key, state);
     }
     this.markDirty();
+    // Shown pins changed for added and removed folders; listeners re-sync views and context keys.
+    for (const key of changed) {
+      const state = next.get(key) ?? this.retained.get(key);
+      if (state) {
+        const uris = [...new Set((state.pins.get(state.activeBranch) ?? []).map((p) => p.uri))];
+        this.emit('bulk', key, state.activeBranch, uris);
+      }
+    }
   }
 
   /**
@@ -706,6 +723,34 @@ export class PinManager implements vscode.Disposable {
     return { ok: true, value: undefined };
   }
 
+  /** Replaces the pin's tags; an empty list removes them. Callers validate with `parseTags`. */
+  setTags(pinId: string, tags: readonly string[]): Result<void> {
+    const refused = this.checkWritable<void>();
+    if (refused) {
+      return refused;
+    }
+    if (!isValidTagList([...tags])) {
+      return { ok: false, reason: 'invalid' };
+    }
+    const located = this.locateActive(pinId);
+    if (!located) {
+      return { ok: false, reason: 'not-found' };
+    }
+    if (tags.length > 0 && this.isOverBudget()) {
+      return { ok: false, reason: 'budget' };
+    }
+    const { folderUri, folder, pin } = located;
+    const draft: Pin = { ...pin, updatedAt: Math.max(this.clock(), pin.updatedAt) };
+    if (tags.length === 0) {
+      delete draft.tags;
+    } else {
+      draft.tags = [...tags];
+    }
+    this.replacePin(folder, Object.freeze(draft));
+    this.emit('status', folderUri, folder.activeBranch, [pin.uri]);
+    return { ok: true, value: undefined };
+  }
+
   applyUpdates(uri: string, updates: readonly LineUpdate[]): void {
     if (this.readOnly || updates.length === 0) {
       return;
@@ -766,9 +811,11 @@ export class PinManager implements vscode.Disposable {
   /** Writes pending changes. Serialized, never rejects. */
   async flush(): Promise<void> {
     this.clearTimer();
-    if (this.inflight) {
-      await this.inflight;
-      return;
+    // Changes made during an in-flight write still need their own write afterwards.
+    while (this.inflight) {
+      if (!(await this.inflight)) {
+        return;
+      }
     }
     if (!this.dirty || this.readOnly) {
       return;
@@ -783,6 +830,7 @@ export class PinManager implements vscode.Disposable {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.clearTimer();
     if (this.dirty && !this.readOnly) {
       // Memento.update applies in memory synchronously; the returned promise is not awaited.
@@ -823,13 +871,29 @@ export class PinManager implements vscode.Disposable {
     return out;
   }
 
-  private async writeNow(): Promise<void> {
+  /** Returns false when nothing was written; a failed write retries a bounded number of times. */
+  private async writeNow(): Promise<boolean> {
+    // Awaited only after a corrupt load, so dispose's write still lands synchronously otherwise.
+    if (this.backup && !(await this.backup)) {
+      return false; // Never overwrite a corrupt state that has no backup.
+    }
     this.dirty = false;
     try {
       await this.storage.update(STATE_KEY, this.serialize());
+      this.retries = 0;
+      return true;
     } catch (err) {
       this.dirty = true;
       this.logger.error('could not persist pins', err);
+      if (!this.disposed && this.retries < MAX_WRITE_RETRIES) {
+        this.retries++;
+        this.clearTimer();
+        this.timer = setTimeout(() => {
+          this.timer = undefined;
+          void this.flush();
+        }, this.flushDelayMs * 2 ** this.retries);
+      }
+      return false;
     }
   }
 
@@ -838,6 +902,7 @@ export class PinManager implements vscode.Disposable {
       return;
     }
     this.dirty = true;
+    this.retries = 0;
     this.clearTimer();
     this.timer = setTimeout(() => {
       this.timer = undefined;

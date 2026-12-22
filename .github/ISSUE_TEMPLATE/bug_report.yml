@@ -8,8 +8,8 @@ body:
       value: |
         Thanks for taking the time to report a problem.
 
-        Before submitting, please check [Troubleshooting](https://github.com/OWNER/PinPoint/blob/main/docs/guides/troubleshooting.md)
-        and [Known limitations](https://github.com/OWNER/PinPoint/blob/main/docs/guides/known-limitations.md) —
+        Before submitting, please check [Troubleshooting](https://github.com/Microsoft-Extensions/PinPoint/blob/main/docs/guides/troubleshooting.md)
+        and [Known limitations](https://github.com/Microsoft-Extensions/PinPoint/blob/main/docs/guides/known-limitations.md) —
         several surprising pin behaviors are documented there.
 
         Security issues must be reported privately per SECURITY.md, not here.

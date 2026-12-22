@@ -20,9 +20,9 @@ Two terms are frequently confused and must never be treated as synonyms: **orpha
 | **Gutter** | The narrow column left of the text editor where line numbers, breakpoints, and PinPoint's pin icons appear. |
 | **Memento** | VS Code's storage API exposed as `context.workspaceState` (per-workspace) and `context.globalState` (per-user). PinPoint uses the workspace-scoped Memento only, under one key, `pinpoint.state`. |
 | **missing-file** | A pin status meaning the file the pin pointed to no longer exists in the workspace. The pin record is retained so it can be recovered; the file itself has no content to anchor to. |
-| **orphaned** | A pin status meaning the *file still exists* but the pinned line was deleted or the pinned text could not be re-located within the configured search radius. The pin is retained and shown dimmed, but it no longer marks live code. |
+| **orphaned** | A pin status meaning the *file still exists* but the pinned line was deleted or the pinned text could not be re-located within the configured search radius. The pin is retained and shown as a cut, amber pin, but it no longer marks live code. |
 | **Pin** | A persistent record associating a workspace file position with optional note and tags. Identified by a UUID. See `architecture/data-model.md`. |
-| **Pin status** | One of `active`, `orphaned`, `missing-file`. `active` decorates and navigates normally; the other two are listed and navigable but drawn dimmed. |
+| **Pin status** | One of `active`, `orphaned`, `missing-file`. `active` decorates and navigates normally; the other two are listed and navigable but drawn as the cut, amber pin. |
 | **Profile** | The user-visible name for the set of pins attached to the currently resolved branch bucket. |
 | **re-anchor** | The act of re-locating a pin's line by searching nearby lines for its `textPreview`, used when a naive delta would place the pin on unrelated code (formatting, cut/paste, external edits). |
 | **Search radius** | The number of lines above and below a pin's expected position that re-anchoring will inspect. Configured by `pinpoint.searchRadiusLines`, default 25. |

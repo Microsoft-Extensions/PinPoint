@@ -5,7 +5,7 @@ Git extension, how it notices a change, and what it does when the answer is unav
 **Audience:** Contributor.
 **Source of truth:** this document for behavior; `src/gitBranchResolver.ts` for the implementation.
 **Status:** implemented — `GitBranchResolver` resolves `.git/HEAD` through `workspace.fs`, validates
-names, watches for changes with debounce, and falls back on focus and staleness. `BR-01`–`BR-10` are
+names, watches for changes with debounce, and falls back on focus and staleness. `BR-01`–`BR-12` are
 covered by `src/test/suite/branchResolver.test.ts` and `src/test/unit/branchResolver.test.ts`. The
 switch-window rule and `reconcileDocument` are covered in `src/test/suite/lt.integration.test.ts`.
 
@@ -57,7 +57,8 @@ Runs once per folder at activation, then only on an invalidation trigger (§4).
 ```
 1. gitUri = Uri.joinPath(folder.uri, '.git')
 2. stat(gitUri)
-     throws / not found        -> DEFAULT, reason "no-git"
+     not found                 -> DEFAULT, reason "no-git"
+     any other error           -> keep the last branch, reason "read-error"
      FileType.Directory        -> headUri = Uri.joinPath(gitUri, 'HEAD')
      FileType.File             -> read gitUri, parse "gitdir: <path>"  (worktree or submodule)
                                   resolve <path> relative to folder.uri
@@ -96,8 +97,11 @@ export async function resolveBranch(
   let stat: vscode.FileStat;
   try {
     stat = await vscode.workspace.fs.stat(gitUri);
-  } catch {
-    return { branch: DEFAULT, reason: 'no-git' };
+  } catch (err) {
+    if (isNotFound(err)) {
+      return { branch: DEFAULT, reason: 'no-git' };
+    }
+    return { branch: DEFAULT, reason: 'read-error' }; // caller keeps the last branch
   }
 
   let headUri: vscode.Uri;
@@ -257,8 +261,12 @@ cache: Map<folderUri, { branch, gitDir, resolvedAt }>
   resolution of the same branch is silent; the tree must not rebuild on every focus change.
 - A `read-error` is never cached: the previous branch is kept and no event fires, so a transient
   failure cannot look like a profile switch.
-- `isPending(folderUri)` is true from the watcher event until the debounced resolution finishes. The
-  line tracker uses it to drop the checkout's document reloads (§6.1).
+- `isPending(folderUri)` is true from the watcher event until the debounced resolution finishes, and
+  stays true while a newer event has re-armed the debounce. The line tracker uses it to drop the
+  checkout's document reloads (§6.1).
+- Reads can overlap (focus, watcher, command). Each read takes a per-folder generation number; a read
+  that finishes after a newer one started, or after its folder was removed, is discarded (**BR-11**,
+  **BR-12**).
 - `PinManager` reacts by switching `activeBranch` for that folder and emitting a **bulk** pin change:
   the visible pin set is replaced, not edited.
 
@@ -299,7 +307,7 @@ the same thing.**
 | `.git` is a file without a `gitdir:` line | `default`, reason `bad-gitfile` | Cache `default` |
 | `HEAD` deleted mid-batch | Keep the last known branch; watcher will fire again | Do not cache |
 | `HEAD` contains an unrecognized value | `default`, reason `unparseable-head` | Cache `default` |
-| Remote/virtual FS where `.git` cannot be stat-ed | `default`, reason `no-git` | Cache `default`; documented limitation |
+| Remote/virtual FS where `.git` cannot be stat-ed | Not found: `default`, reason `no-git`. Any other error: reason `read-error` | `no-git` caches `default`; `read-error` keeps the last branch and is not cached |
 | Timeout reading `HEAD` (> 2 s) | Keep the last known branch; log | Do not cache |
 
 Falling back to `default` on a transient read error would move the user's pins to an empty profile and
@@ -352,6 +360,8 @@ desynchronise a profile from a document share one implementation.
 | **BR-08** | `.git` exists but `HEAD` is unreadable | Last known branch retained; no event emitted; warning logged |
 | **BR-09** | Branch names with `/`, unicode, and a trailing newline in `HEAD` | Name preserved exactly, newline trimmed |
 | **BR-10** | Branch switched while the folder's pins are empty | `activeBranch` updates; no empty bucket is persisted |
+| **BR-11** | A slow read finishes after a newer read | The newer answer stays; only it emits |
+| **BR-12** | A read finishes after its folder was removed | Nothing is cached and nothing emits |
 
 ---
 
@@ -380,7 +390,7 @@ It never executes `git`. It never writes into `.git`.
 
 **Arbitrary-path consideration.** A malicious repository can set `gitdir:` to any path, including one
 outside the workspace, causing PinPoint to read a file named `HEAD` there. The exposure is bounded by
-design: only the last path segment `HEAD` is read, only 4 KiB of it is consumed by the name parser,
+design: only the last path segment `HEAD` is read, the whole file is read (a `HEAD` is one short line),
 nothing is executed, and the content is used solely as a storage key and a tree label. Path length and
 `..`-depth caps (§3.6) keep resolution from walking the file system. A resolved branch name is
 validated before storage, so it cannot inject control characters into the tree.
