@@ -106,7 +106,7 @@ suite('commands', () => {
   });
 
   test('commands are registered and safe without an editor', async () => {
-    const ext = vscode.extensions.all.find((e) => e.packageJSON?.name === 'pinpoint');
+    const ext = vscode.extensions.all.find((e) => e.packageJSON?.name === 'pin-point-snippets');
     assert.ok(ext);
     await ext.activate();
     const ids = await vscode.commands.getCommands(true);
