@@ -8,7 +8,7 @@ body:
       value: |
         PinPoint's scope is deliberately narrow: zero runtime dependencies, local-only, no network.
         Requests that require a runtime dependency or a network service will generally be declined.
-        See [ADR-0001](https://github.com/OWNER/PinPoint/blob/main/docs/decisions/0001-zero-external-dependencies.md).
+        See [ADR-0001](https://github.com/Microsoft-Extensions/PinPoint/blob/main/docs/decisions/0001-zero-external-dependencies.md).
 
   - type: checkboxes
     id: prerequisites

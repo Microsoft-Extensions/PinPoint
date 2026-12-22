@@ -4,9 +4,9 @@
 wrong.
 **Audience:** Contributor with publish rights.
 **Source of truth:** this document for the process; `CHANGELOG.md` for what actually shipped.
-**Status:** implemented — the package, source tree, tests and tooling exist. Release
-**Not started**; `publisher` is still the placeholder `OWNER` and no version has been published
-(DEC-010).
+**Status:** implemented — the package, source tree, tests and tooling exist. The first release is
+prepared as version `1.0.0`; no version has been published yet. Marketplace publisher ID:
+`ShivamParab` (DEC-031).
 
 ---
 
@@ -147,7 +147,7 @@ code --user-data-dir /tmp/pp-clean --extensions-dir /tmp/pp-clean-ext \
 
 | Requirement | Detail |
 | :--- | :--- |
-| Publisher ID | Replaces `OWNER` everywhere (DEC-010). Without it, publish fails |
+| Marketplace publisher ID | `ShivamParab` in `package.json` (DEC-031) |
 | Personal Access Token | Azure DevOps PAT with **Marketplace → Manage** scope, 1-year expiry, stored in an environment variable or `vsce login`, never in the repo |
 | Verified publisher | The Marketplace badge requires domain verification; optional but affects trust |
 | Repository field | `repository` in `package.json` must point at the real URL, or the listing has no source link |
