@@ -25,6 +25,8 @@ All notable user-visible changes to PinPoint are recorded here. The format follo
 
 ### Changed
 
+- The Marketplace extension identifier is `ShivamParab.pin-point-snippets`; the display name remains
+  **PinPoint**.
 - Pin icons are redrawn as a round-headed pin with a quarter-arc highlight cut through the head.
   Active pins are blue, so they are not mistaken for breakpoints, and orphaned or `missing-file` pins
   are amber with a diagonal gap through the head, so the states differ by colour and silhouette. Each

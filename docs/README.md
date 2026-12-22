@@ -102,6 +102,7 @@ says so — an explicitly planned process such as the release. There are no stub
 | [`decisions/0005-decoration-debounce.md`](decisions/0005-decoration-debounce.md) | Contributor | Written | Redraw batching; why not rAF, throttle, or save-only |
 | [`decisions/0006-branch-keying-in-multi-root.md`](decisions/0006-branch-keying-in-multi-root.md) | Contributor | Written | Per-folder branch keying: full ADR (DEC-005) |
 | [`decisions/0007-user-editable-pin-tags.md`](decisions/0007-user-editable-pin-tags.md) | Contributor | Written | User-editable pin tags and tag groups: full ADR (DEC-030) |
+| [`decisions/0008-marketplace-extension-identifier.md`](decisions/0008-marketplace-extension-identifier.md) | Contributor | Written | Marketplace extension identifier after the original name collision (DEC-032) |
 
 ### Project files
 
