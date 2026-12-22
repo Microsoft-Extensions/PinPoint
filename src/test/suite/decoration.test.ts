@@ -38,7 +38,7 @@ class FakeScheduler {
 }
 
 function extensionUri(): vscode.Uri {
-  const extension = vscode.extensions.all.find((e) => e.packageJSON?.name === 'pinpoint');
+  const extension = vscode.extensions.all.find((e) => e.packageJSON?.name === 'pin-point-snippets');
   assert.ok(extension, 'PinPoint extension is installed in the test host');
   return vscode.Uri.file(extension.extensionPath);
 }

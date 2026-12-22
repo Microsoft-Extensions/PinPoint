@@ -64,13 +64,13 @@ jobs:
         if: steps.meta.outputs.skip != 'true'
         env:
           VERSION: ${{ steps.meta.outputs.version }}
-        run: npx vsce package --out "pinpoint-$VERSION.vsix"
+        run: npx vsce package --out "pin-point-snippets-$VERSION.vsix"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: steps.meta.outputs.skip != 'true'
         with:
-          name: pinpoint-${{ steps.meta.outputs.version }}
-          path: pinpoint-${{ steps.meta.outputs.version }}.vsix
+          name: pin-point-snippets-${{ steps.meta.outputs.version }}
+          path: pin-point-snippets-${{ steps.meta.outputs.version }}.vsix
 
       - name: Check publish configuration
         id: gate
@@ -92,7 +92,7 @@ jobs:
         env:
           VERSION: ${{ steps.meta.outputs.version }}
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: npx vsce publish --packagePath "pinpoint-$VERSION.vsix"
+        run: npx vsce publish --packagePath "pin-point-snippets-$VERSION.vsix"
 
       # Tag only after a successful publish, so a skipped publish can be retried by re-running.
       - name: Tag and create GitHub release
@@ -101,5 +101,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          gh release create "v$VERSION" "pinpoint-$VERSION.vsix" \
+          gh release create "v$VERSION" "pin-point-snippets-$VERSION.vsix" \
             --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes

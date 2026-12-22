@@ -51,8 +51,8 @@ From source:
 ```bash
 npm install
 npm run compile
-npm run package                       # produces pinpoint-<version>.vsix
-code --install-extension pinpoint-<version>.vsix
+npm run package                       # produces pin-point-snippets-<version>.vsix
+code --install-extension pin-point-snippets-<version>.vsix
 ```
 
 ## Quick start
