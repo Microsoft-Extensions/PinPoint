@@ -8,7 +8,7 @@ the `contributes.configuration` object, which is deliberately **not duplicated h
 **Status:** implemented — the manifest, all seven commands, the `togglePin` keybinding, the
 `pinpointExplorer` view with its activity-bar container and three welcome states, and the tree menus
 exist. The first release is prepared as version `1.0.0`; Marketplace identifier is
-`ShivamParab.pin-point-snippets` (DEC-032).
+`ShivamParab.pin-point-snippets` (DEC-032), with the Marketplace title `Pin Point Snippets` (DEC-033).
 
 Why this document exists separately from the code: the manifest is the extension's public contract.
 Marketplace visibility, activation cost, and menu behavior are all decided here, and a wrong `when`
@@ -21,7 +21,7 @@ clause silently hides a command with no error anywhere.
 | Field | Value | Notes |
 | :--- | :--- | :--- |
 | `name` | `pin-point-snippets` | Marketplace identifier suffix; unique in the Marketplace, independent of the repository and command IDs |
-| `displayName` | `PinPoint` | Marketplace title |
+| `displayName` | `Pin Point Snippets` | Marketplace title; product branding remains PinPoint (DEC-033) |
 | `description` | `Branch-aware line pins that follow your edits.` | One sentence; shown in search |
 | `version` | `1.0.0` (first release candidate) | Semver per [release](../development/release.md) |
 | `publisher` | `ShivamParab` | Marketplace publisher ID (DEC-031) |
@@ -53,7 +53,7 @@ files are.
 ```json
 {
   "name": "pin-point-snippets",
-  "displayName": "PinPoint",
+  "displayName": "Pin Point Snippets",
   "description": "Branch-aware line pins that follow your edits.",
   "version": "1.0.0",
   "publisher": "ShivamParab",
