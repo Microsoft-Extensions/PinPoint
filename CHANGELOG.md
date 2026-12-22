@@ -6,6 +6,8 @@ All notable user-visible changes to PinPoint are recorded here. The format follo
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-22
+
 ### Added
 
 - Pin and unpin any line from the keyboard (`Ctrl+Alt+P` / `Cmd+Alt+P`), the command palette, or the

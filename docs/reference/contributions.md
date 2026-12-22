@@ -7,7 +7,8 @@ capabilities, as contributed.
 the `contributes.configuration` object, which is deliberately **not duplicated here**.
 **Status:** implemented — the manifest, all seven commands, the `togglePin` keybinding, the
 `pinpointExplorer` view with its activity-bar container and three welcome states, and the tree menus
-exist. `publisher` is still the placeholder `OWNER` until release.
+exist. The first release is prepared as version `1.0.0`; Marketplace publisher ID is `ShivamParab`
+(DEC-031).
 
 Why this document exists separately from the code: the manifest is the extension's public contract.
 Marketplace visibility, activation cost, and menu behavior are all decided here, and a wrong `when`
@@ -22,8 +23,8 @@ clause silently hides a command with no error anywhere.
 | `name` | `pinpoint` | Must match the repository name; used in settings keys and command prefixes |
 | `displayName` | `PinPoint` | Marketplace title |
 | `description` | `Branch-aware line pins that follow your edits.` | One sentence; shown in search |
-| `version` | `0.0.0` until first release | Semver per [release](../development/release.md) |
-| `publisher` | **`OWNER` — placeholder** | Must be replaced before publishing (DEC-010) |
+| `version` | `1.0.0` (first release candidate) | Semver per [release](../development/release.md) |
+| `publisher` | `ShivamParab` | Marketplace publisher ID (DEC-031) |
 | `license` | `MIT` | Matches [`LICENSE`](../../LICENSE) |
 | `engines.vscode` | `^1.85.0` | Floor for `workspace.fs`, `Uri.joinPath`, and `TreeItem.accessibilityInformation` |
 | `categories` | `["Other"]` | Not `"Linters"` or `"Programming Languages"` |
@@ -54,8 +55,8 @@ files are.
   "name": "pinpoint",
   "displayName": "PinPoint",
   "description": "Branch-aware line pins that follow your edits.",
-  "version": "0.0.0",
-  "publisher": "OWNER",
+  "version": "1.0.0",
+  "publisher": "ShivamParab",
   "license": "MIT",
   "engines": { "vscode": "^1.85.0" },
   "categories": ["Other"],
@@ -318,6 +319,6 @@ the lockfile's dev-only content. Packaging details belong to [release](../develo
 - [ ] Every command ID in §3 is registered in `src/commands/`.
 - [ ] Every `when` clause references an ID that exists in this file.
 - [ ] `contributes.configuration` matches [settings §6](settings.md#6-manifest-block) exactly.
-- [ ] `publisher` is replaced from `OWNER` before publishing.
+- [ ] `publisher` matches the Marketplace publisher ID `ShivamParab`.
 - [ ] No `browser` entry.
 - [ ] `activationEvents` contains exactly `onStartupFinished`.
