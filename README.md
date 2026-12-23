@@ -8,14 +8,14 @@
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=ShivamDParab_PinPoint&metric=coverage)](https://sonarcloud.io/summary/new_code?id=ShivamDParab_PinPoint)
 [![Semgrep](https://img.shields.io/badge/Semgrep-code%20scanning-1B8A5A?logo=semgrep)](https://github.com/Microsoft-Extensions/PinPoint/security/code-scanning)
 
-> **Status: pre-release.** PinPoint is not published to the Marketplace yet. The core engine, visual
-> layer, sidebar, branch isolation and filesystem resilience are implemented and tested; packaging and
-> release remain. See the [implementation roadmap](docs/roadmap/implementation-plan.md).
-
 PinPoint is a zero-dependency VS Code extension for marking lines you need to come back to —
 a TODO you are not done with, a function you are reviewing, a config value you keep re-finding.
 Unlike a plain bookmark, a PinPoint pin **follows its line** as code moves, and pins are kept in
 **separate profiles per Git branch** so a feature branch never inherits another branch's notes.
+
+## See it in action
+
+![PinPoint demo](media/example.gif)
 
 ## Why PinPoint
 
@@ -44,9 +44,13 @@ Unlike a plain bookmark, a PinPoint pin **follows its line** as code moves, and 
 
 ## Install
 
-PinPoint is not on the Marketplace yet.
+Search for **Pin Point Snippets** in the Visual Studio Code Extensions view, or install with:
 
-From source:
+```bash
+code --install-extension ShivamParab.pin-point-snippets
+```
+
+To build and install from source:
 
 ```bash
 npm install
@@ -71,6 +75,7 @@ code --install-extension pin-point-snippets-<version>.vsix
 | PinPoint: Toggle Pin | `pinpoint.togglePin` | `Ctrl+Alt+P` / `Cmd+Alt+P` | Pins the line under the cursor, or removes the pin already on it |
 | PinPoint: Jump to Pin | `pinpoint.jumpTo` | — | Opens the file and scrolls the selected pin to the center of the editor |
 | PinPoint: Set Note | `pinpoint.setNote` | — | Adds, edits, or clears a note; targets the cursor line when invoked without an argument |
+| PinPoint: Set Tags | `pinpoint.setTags` | — | Adds or changes tags on a pin |
 | PinPoint: Remove Pin | `pinpoint.removePin` | — | Removes a pin by id, including from a closed file (tree menu only) |
 | PinPoint: Reveal File | `pinpoint.revealFile` | — | Opens a pin's file without jumping (tree menu only) |
 | PinPoint: Refresh Pins | `pinpoint.refresh` | — | Rebuilds the view and decorations |

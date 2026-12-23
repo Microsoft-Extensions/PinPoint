@@ -3,6 +3,7 @@
   "displayName": "Pin Point Snippets",
   "description": "Branch-aware line pins that follow your edits.",
   "version": "1.0.0",
+  "icon": "media/icon.png",
   "publisher": "ShivamParab",
   "license": "MIT",
   "repository": { "type": "git", "url": "https://github.com/Microsoft-Extensions/PinPoint.git" },
