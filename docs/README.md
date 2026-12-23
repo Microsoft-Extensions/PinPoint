@@ -34,7 +34,7 @@ says so — an explicitly planned process such as the release. There are no stub
 
 | Document | Audience | Status | Description |
 | :--- | :--- | :--- | :--- |
-| [`../README.md`](../README.md) | User | Written | Pitch, features, install, quick start, commands, settings, docs map |
+| [`../README.md`](../README.md) | User | Written | Pitch, animated demo, features, install, quick start, commands, settings, docs map |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | Both | Written | Keep-a-Changelog history; `Unreleased` seeded from the roadmap |
 | [`../LICENSE`](../LICENSE) | Both | Written | MIT |
 | [`../SECURITY.md`](../SECURITY.md) | Both | Written | Supported versions, private reporting, security scope |
@@ -50,6 +50,8 @@ says so — an explicitly planned process such as the release. There are no stub
 | [`glossary.md`](glossary.md) | Both | Written | Normative definitions; `orphaned` vs `missing-file` |
 | [`assets/diagrams/README.md`](assets/diagrams/README.md) | Contributor | Written | Diagram placement policy; when an exported asset is allowed |
 | [`../docs/VS Code Line Pinning Extension Architecture and Implementation Plan.md`](VS%20Code%20Line%20Pinning%20Extension%20Architecture%20and%20Implementation%20Plan.md) | Contributor | Written | Retired blueprint; redirect map to the split documents |
+| [`PinPoint Documentation Suite Plan.md`](PinPoint%20Documentation%20Suite%20Plan.md) | Contributor | Written | Historical phased plan for creating the documentation suite |
+| [`PinPoint Implementation Plan.md`](PinPoint%20Implementation%20Plan.md) | Contributor | Written | Historical phase and release-readiness plan for the implementation |
 | [`archive/original-blueprint.md`](archive/original-blueprint.md) | Contributor | Archive | Historical blueprint, preserved verbatim; not authoritative |
 
 ### Architecture
