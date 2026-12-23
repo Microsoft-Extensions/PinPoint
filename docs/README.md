@@ -34,7 +34,7 @@ says so — an explicitly planned process such as the release. There are no stub
 
 | Document | Audience | Status | Description |
 | :--- | :--- | :--- | :--- |
-| [`../README.md`](../README.md) | User | Written | Pitch, features, install, quick start, commands, settings, docs map |
+| [`../README.md`](../README.md) | User | Written | Pitch, animated demo, features, install, quick start, commands, settings, docs map |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | Both | Written | Keep-a-Changelog history; `Unreleased` seeded from the roadmap |
 | [`../LICENSE`](../LICENSE) | Both | Written | MIT |
 | [`../SECURITY.md`](../SECURITY.md) | Both | Written | Supported versions, private reporting, security scope |

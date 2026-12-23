@@ -4,7 +4,13 @@ All notable user-visible changes to PinPoint are recorded here. The format follo
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](docs/development/release.md#1-versioning-policy).
 
-## [Unreleased]
+## [1.0.1] - 2026-12-23
+
+### Changed
+
+- Improved the Marketplace README with an animated PinPoint demonstration and complete installation
+  instructions.
+- Added logo for Marketplace.
 
 ## [1.0.0] - 2026-12-22
 
